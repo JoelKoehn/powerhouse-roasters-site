@@ -1,11 +1,5 @@
 // Email popup + banner — 10s delay or exit intent, suppressed by cookie for 30 days
 (function () {
-  // Paused until Mailchimp (or whatever email platform we land on) is actually
-  // connected — right now a signup here doesn't reach any real list. Flip
-  // this back to true once that's wired up.
-  const ENABLED = false;
-  if (!ENABLED) return;
-
   const COOKIE_NAME = "ph_popup_dismissed";
   const DISCOUNT_CODE = "POWERHOUSE10";
 
@@ -42,13 +36,13 @@
         <button class="popup-close" id="popup-close-btn" aria-label="Close">✕</button>
         <div class="popup-eyebrow">Exclusive Offer</div>
         <h2 class="popup-headline">10% Off<br>Your First Order</h2>
-        <p class="popup-sub">Join the Powerhouse community and get a discount code sent straight to your inbox.</p>
+        <p class="popup-sub">Join the Powerhouse community and get your discount code right here.</p>
         <form class="popup-form" id="popup-form" novalidate>
           <input type="email" class="popup-input" id="popup-email" placeholder="Your email address" required>
           <button type="submit" class="popup-submit">Claim 10% Off</button>
         </form>
         <p class="popup-disclaimer">No spam, ever. Unsubscribe anytime.</p>
-        <p class="popup-success" id="popup-success">Check your inbox for your discount code!</p>
+        <p class="popup-success" id="popup-success">Your code: <strong>${DISCOUNT_CODE}</strong><br>Enter it at checkout on your first order.</p>
       </div>
     `;
 
@@ -100,7 +94,6 @@
       document.getElementById("popup-success").style.display = "block";
       this.style.display = "none";
       setCookie();
-      setTimeout(closePopup, 3500);
     });
 
     requestAnimationFrame(() => {
