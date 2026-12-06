@@ -106,10 +106,11 @@
 
   async function startSubscriptionCheckout(productName, frequency, grind) {
     try {
+      if (window.phTrack) phTrack.beginSubscription(productName, frequency, grind);
       const res = await fetch("/.netlify/functions/create-subscription-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, frequency, grind })
+        body: JSON.stringify({ productName, frequency, grind, attribution: window.phTrack ? phTrack.attribution() : undefined })
       });
       const data = await res.json();
       if (data.url) {

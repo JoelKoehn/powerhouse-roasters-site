@@ -1,4 +1,5 @@
 const Stripe = require("stripe");
+const { attributionMetadata } = require("./helpers/attribution");
 
 const FREE_SHIPPING_THRESHOLD = 7500; // $75.00 in cents
 const PRODUCT_PRICE_CENTS = 1900; // $19.00 — update here to change all product prices
@@ -77,7 +78,7 @@ exports.handler = async (event) => {
 
     const stripe = new Stripe(stripeKey);
 
-    const { cart } = JSON.parse(event.body || "{}");
+    const { cart, attribution } = JSON.parse(event.body || "{}");
 
     if (!Array.isArray(cart) || cart.length === 0) {
       return {
@@ -152,6 +153,7 @@ exports.handler = async (event) => {
       success_url: `${origin}/thank-you.html?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/cancel.html`,
       metadata: {
+        ...attributionMetadata(attribution),
         cart_subtotal_cents: String(subtotal),
         free_shipping_applied: subtotal >= FREE_SHIPPING_THRESHOLD ? "yes" : "no"
       }

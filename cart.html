@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="meta-pixel.js"></script>
+  <script src="tracking.js"></script>
 </head>
 <body>
 
@@ -90,6 +90,7 @@
       <div style="display:flex; gap:1.25rem; justify-content:center; flex-wrap:wrap; margin-bottom:0.75rem; font-size:0.85rem;">
         <a href="shipping.html">Shipping &amp; Returns</a>
         <a href="faq.html">FAQ</a>
+        <a href="privacy.html">Privacy</a>
         <a href="wholesale.html">Wholesale</a>
         <a href="index.html#contact">Contact</a>
       </div>
@@ -111,6 +112,7 @@
 
       btn.disabled = true;
       btn.textContent = "Redirecting...";
+      if (window.phTrack) phTrack.beginCheckout(cart);
 
       try {
         const response = await fetch("/.netlify/functions/create-checkout", {
@@ -118,7 +120,7 @@
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({ cart })
+          body: JSON.stringify({ cart, attribution: window.phTrack ? phTrack.attribution() : undefined })
         });
 
    const text = await response.text();

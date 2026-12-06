@@ -1,4 +1,5 @@
 const Stripe = require("stripe");
+const { reportPurchase } = require("./helpers/server-tracking");
 const { getStore, connectLambda } = require("@netlify/blobs");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -143,6 +144,10 @@ exports.handler = async (event) => {
           createdAt: now
         }));
       }
+
+      // Server-side ad/analytics reporting (Meta Conversions API + GA4). Never
+      // throws and never blocks the order, which is already saved above.
+      if (!isUnsupportedState) await reportPurchase(session, items);
     }
 
     return {

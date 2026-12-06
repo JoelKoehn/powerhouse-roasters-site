@@ -69,6 +69,25 @@
       btn.disabled = true;
       btn.textContent = "Sending...";
 
+      // 1) Record the signup as a lead (Netlify Forms -> portal) with where the
+      //    visitor came from, 2) add them to Mailchimp when it is configured,
+      //    3) count it in GA4 / Meta. Each step is independent so one failing
+      //    never loses the email.
+      const form = this;
+      form.setAttribute("name", "email-signup");
+      let fn = form.querySelector('input[name="form-name"]');
+      if (!fn) { fn = document.createElement("input"); fn.type = "hidden"; fn.name = "form-name"; form.appendChild(fn); }
+      fn.value = "email-signup";
+      const emailInput = document.getElementById("popup-email");
+      emailInput.name = "email";
+      if (window.phTrack && phTrack.decorate) phTrack.decorate(form);
+      try {
+        await fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(new FormData(form)).toString()
+        });
+      } catch (_) {}
       try {
         await fetch("/.netlify/functions/subscribe-mailchimp", {
           method: "POST",
@@ -76,6 +95,7 @@
           body: JSON.stringify({ email })
         });
       } catch (_) {}
+      if (window.phTrack) phTrack.lead("email-signup", { lead_type: "email_signup" });
 
       document.getElementById("popup-success").style.display = "block";
       this.style.display = "none";

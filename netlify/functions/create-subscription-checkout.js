@@ -1,4 +1,5 @@
 const Stripe = require("stripe");
+const { attributionMetadata } = require("./helpers/attribution");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -14,7 +15,8 @@ exports.handler = async (event) => {
   }
 
   try {
-    const { productName, frequency = "monthly", grind = "whole-bean" } = JSON.parse(event.body || "{}");
+    const { productName, frequency = "monthly", grind = "whole-bean", attribution } = JSON.parse(event.body || "{}");
+    const attrMeta = attributionMetadata(attribution);
 
     if (!productName) {
       return { statusCode: 400, body: JSON.stringify({ error: "productName required" }) };
@@ -43,7 +45,9 @@ exports.handler = async (event) => {
           quantity: 1
         }
       ],
-      success_url: `${origin}/cart.html?subscribed=1`,
+      metadata: attrMeta,
+      subscription_data: { metadata: attrMeta },
+      success_url: `${origin}/cart.html?subscribed=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/cart.html`
     });
 

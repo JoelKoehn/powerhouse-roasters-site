@@ -92,14 +92,7 @@ function addToCart(productName, grind = "whole-bean", qty = 1) {
   saveCart(cart);
   openCartDrawer();
 
-  if (window.fbq) {
-    fbq('track', 'AddToCart', {
-      content_name: product.name,
-      content_type: 'product',
-      value: (product.price * qty) / 100,
-      currency: 'USD'
-    });
-  }
+  if (window.phTrack) phTrack.addToCart(product.name, qty, g);
 }
 
 function removeFromCart(productName, grind) {
@@ -267,12 +260,13 @@ async function checkoutCart() {
 
   const btn = document.getElementById("drawer-checkout-btn");
   if (btn) { btn.disabled = true; btn.textContent = "Redirecting..."; }
+  if (window.phTrack) phTrack.beginCheckout(cart);
 
   try {
     const res = await fetch("/.netlify/functions/create-checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cart })
+      body: JSON.stringify({ cart, attribution: window.phTrack ? phTrack.attribution() : undefined })
     });
     const data = await res.json();
     if (data.url) {
