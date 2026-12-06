@@ -56,22 +56,22 @@
     const selector = document.createElement("div");
     selector.className = "purchase-options";
     selector.innerHTML = `
-      <label class="purchase-option selected" id="opt-onetime">
-        <input type="radio" name="purchase-type" value="onetime" checked>
+      <label class="purchase-option selected" id="opt-sub">
+        <input type="radio" name="purchase-type" value="subscribe" checked>
+        <span class="purchase-option-label">
+          <span class="purchase-option-title">Subscribe &amp; Save &mdash; skip or cancel anytime</span>
+          <span class="purchase-option-price">$16.00/delivery</span>
+        </span>
+        <span class="purchase-option-save">Save $3</span>
+      </label>
+      <label class="purchase-option" id="opt-onetime">
+        <input type="radio" name="purchase-type" value="onetime">
         <span class="purchase-option-label">
           <span class="purchase-option-title">One-time purchase</span>
           <span class="purchase-option-price">$19.00</span>
         </span>
       </label>
-      <label class="purchase-option" id="opt-sub">
-        <input type="radio" name="purchase-type" value="subscribe">
-        <span class="purchase-option-label">
-          <span class="purchase-option-title">Subscribe &amp; Save</span>
-          <span class="purchase-option-price">$16.00/delivery</span>
-        </span>
-        <span class="purchase-option-save">Save $3</span>
-      </label>
-      <div class="frequency-row" id="frequency-row">
+      <div class="frequency-row visible" id="frequency-row">
         <label for="sub-frequency">Delivery Frequency</label>
         <select class="frequency-select" id="sub-frequency">
           <option value="biweekly">Every 2 Weeks</option>
