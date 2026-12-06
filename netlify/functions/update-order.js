@@ -1,5 +1,6 @@
 const { getStore, connectLambda } = require("@netlify/blobs");
 const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
+const { sendShippedEmail } = require("./helpers/shipped-email");
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -149,6 +150,10 @@ exports.handler = async (event) => {
 
     if (hasShipped && (order.dashboardStatus === "active" || order.dashboardStatus === "review")) {
       order.dashboardStatus = "completed";
+    }
+
+    if (hasShipped && !order.shippedEmailSent && await sendShippedEmail(order)) {
+      order.shippedEmailSent = true;
     }
 
     order.updatedAt = new Date().toISOString();

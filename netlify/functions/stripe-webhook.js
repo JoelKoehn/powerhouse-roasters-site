@@ -51,6 +51,83 @@ function saleAttribution(meta) {
   return out;
 }
 
+// Where to send the coffee. Stripe's shipping address (what the buyer typed
+// under "Ship to") comes first; billing details are only the fallback.
+function shipToFromSession(session) {
+  const ship = session.collected_information?.shipping_details || session.shipping_details;
+  const a = ship?.address || session.customer_details?.address || {};
+  return {
+    name: ship?.name || session.customer_details?.name || "",
+    line1: a.line1 || "",
+    line2: a.line2 || "",
+    city: a.city || "",
+    state: a.state || "",
+    postal_code: a.postal_code || "",
+    country: a.country || ""
+  };
+}
+
+// A subscription renewal is a new shipment, so it needs its own order in the
+// dashboard. The id comes from the invoice, so a Stripe retry never duplicates it.
+async function createRenewalOrder(invoice) {
+  const store = getStore("orders");
+  const id = `ord_${invoice.id}`;
+  if (await store.get(`orders/${id}.json`)) return;
+
+  const items = [];
+  for (const line of invoice.lines?.data || []) {
+    const ref = line.pricing?.price_details?.product || line.price?.product;
+    let product = typeof ref === "object" ? ref : null;
+    if (!product && ref) product = await stripe.products.retrieve(ref);
+    items.push({
+      name: product?.name || line.description || "Subscription",
+      grind: product?.metadata?.grind === "ground" ? "ground" : "whole-bean",
+      quantity: line.quantity || 1,
+      amount_total: line.amount,
+      currency: invoice.currency
+    });
+  }
+
+  const subscriptionId = invoice.parent?.subscription_details?.subscription || invoice.subscription;
+  const savedRaw = subscriptionId ? await getStore("subscriptions").get(String(subscriptionId)) : null;
+  const saved = savedRaw ? JSON.parse(savedRaw) : null;
+  const fallback = invoice.customer_shipping?.address || invoice.customer_address || {};
+  const shippingAddress = saved?.shippingAddress || {
+    name: invoice.customer_shipping?.name || invoice.customer_name || "",
+    line1: fallback.line1 || "",
+    line2: fallback.line2 || "",
+    city: fallback.city || "",
+    state: fallback.state || "",
+    postal_code: fallback.postal_code || "",
+    country: fallback.country || ""
+  };
+  const hasAddress = Boolean(shippingAddress.line1);
+  const now = new Date().toISOString();
+
+  await store.set(`orders/${id}.json`, JSON.stringify({
+    id,
+    source: "Subscription",
+    stripeInvoiceId: invoice.id,
+    paymentStatus: "paid",
+    fulfillmentStatus: "Needs Roast",
+    shippingStatus: "Unfulfilled",
+    dashboardStatus: hasAddress ? "active" : "review",
+    createdAt: now,
+    updatedAt: now,
+    amountTotal: invoice.amount_paid || 0,
+    currency: invoice.currency || "usd",
+    customer: {
+      name: invoice.customer_name || saved?.customer?.name || "",
+      email: invoice.customer_email || saved?.customer?.email || ""
+    },
+    shippingAddress,
+    items,
+    roastNeeded: summarizeRoastNeeded(items),
+    notes: hasAddress ? "Subscription renewal" : "Subscription renewal - NO ADDRESS, check Stripe",
+    trackingNumber: ""
+  }, null, 2));
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return {
@@ -117,14 +194,7 @@ exports.handler = async (event) => {
           name: session.customer_details?.name || "",
           email: session.customer_details?.email || ""
         },
-        shippingAddress: {
-          line1: session.customer_details?.address?.line1 || "",
-          line2: session.customer_details?.address?.line2 || "",
-          city: session.customer_details?.address?.city || "",
-          state: session.customer_details?.address?.state || "",
-          postal_code: session.customer_details?.address?.postal_code || "",
-          country: session.customer_details?.address?.country || ""
-        },
+        shippingAddress: shipToFromSession(session),
         items,
         roastNeeded: summarizeRoastNeeded(items),
         notes: "",
@@ -158,10 +228,24 @@ exports.handler = async (event) => {
 
       const store = getStore("orders");
 
-      await store.set(
-        `orders/${order.id}.json`,
-        JSON.stringify(order, null, 2)
-      );
+      // A retry from Stripe must not reset an order that is already being worked.
+      if (!(await store.get(`orders/${order.id}.json`))) {
+        await store.set(
+          `orders/${order.id}.json`,
+          JSON.stringify(order, null, 2)
+        );
+      }
+
+      if (session.subscription) {
+        await getStore("subscriptions").set(String(session.subscription), JSON.stringify({
+          shippingAddress: order.shippingAddress,
+          customer: order.customer
+        }));
+        if (isUnsupportedState && !session.payment_intent) {
+          order.notes += " - CANCEL SUBSCRIPTION AND REFUND IN STRIPE";
+          await store.set(`orders/${order.id}.json`, JSON.stringify(order, null, 2));
+        }
+      }
 
       // Store review request — check-review-requests scheduled function processes these 7+ days later
       if (!isUnsupportedState && order.customer?.email) {
@@ -196,6 +280,7 @@ exports.handler = async (event) => {
     if (stripeEvent.type === "invoice.paid") {
       const invoice = stripeEvent.data.object;
       if (invoice.billing_reason === "subscription_cycle") {
+        await createRenewalOrder(invoice);
         const meta = invoice.subscription_details?.metadata || invoice.parent?.subscription_details?.metadata || {};
         await reportSaleToPortal({
           id: invoice.id,

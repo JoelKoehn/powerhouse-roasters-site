@@ -9,7 +9,7 @@ exports.handler = async (event) => {
 
   try {
     connectLambda(event);
-    const { slug, id } = JSON.parse(event.body || "{}");
+    const { slug, id, action } = JSON.parse(event.body || "{}");
     if (!slug || !id) {
       return { statusCode: 400, body: JSON.stringify({ error: "slug and id required" }) };
     }
@@ -19,6 +19,11 @@ exports.handler = async (event) => {
     const raw = await store.get(key);
     if (!raw) {
       return { statusCode: 404, body: JSON.stringify({ error: "Review not found" }) };
+    }
+
+    if (action === "delete") {
+      await store.delete(key);
+      return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true }) };
     }
 
     const review = JSON.parse(raw);

@@ -13,6 +13,10 @@ exports.handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing required fields" }) };
     }
 
+    if (!/^[a-z0-9-]{1,40}$/.test(productSlug) || typeof author !== "string" || typeof reviewBody !== "string" || !Number.isFinite(Number(rating))) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Invalid review" }) };
+    }
+
     const id = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const review = {
       id,

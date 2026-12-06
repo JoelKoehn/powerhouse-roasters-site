@@ -29,6 +29,8 @@ exports.handler = async (event) => {
 
         const orderAge = now - new Date(order.createdAt).getTime();
         if (orderAge < SEVEN_DAYS_MS) continue;
+        // Never mail months-old orders the day email gets switched on.
+        if (orderAge > 30 * 24 * 60 * 60 * 1000) continue;
 
         const email = order.customer?.email;
         const name = order.customer?.name?.split(" ")[0] || "there";
@@ -41,7 +43,7 @@ exports.handler = async (event) => {
 
         const site = siteUrl || "https://powerhouseroasters.com";
 
-        await fetch("https://api.sendgrid.com/v3/mail/send", {
+        const mail = await fetch("https://api.sendgrid.com/v3/mail/send", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${SENDGRID_API_KEY}`,
@@ -54,16 +56,18 @@ exports.handler = async (event) => {
             content: [{
               type: "text/html",
               value: `
-                <p>Hi ${name},</p>
+                <p>Hi ${name.replace(/[<>&"]/g, "")},</p>
                 <p>It's been a week since your Powerhouse Roasters order arrived — we hope you're enjoying it!</p>
                 <p>You ordered: <strong>${productList}</strong></p>
                 <p>If you have a moment, we'd really appreciate a review. It helps other coffee lovers find us and helps us keep getting better.</p>
-                <p><a href="${site}/index.html#coffees" style="background:#C8A24D;color:#1c1406;padding:10px 20px;border-radius:999px;text-decoration:none;font-weight:700;display:inline-block;">Leave a Review</a></p>
+                <p><a href="${site}/review?utm_source=review-email&utm_medium=email" style="background:#C8A24D;color:#1c1406;padding:10px 20px;border-radius:999px;text-decoration:none;font-weight:700;display:inline-block;">Leave a Review</a></p>
                 <p>Thanks for your support,<br>The Powerhouse Roasters Team</p>
               `
             }]
           })
         });
+
+        if (!mail.ok) { console.error("Review email rejected:", mail.status); continue; }
 
         // Mark as sent
         order.reviewEmailSent = true;
