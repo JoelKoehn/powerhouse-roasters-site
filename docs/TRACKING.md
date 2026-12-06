@@ -45,18 +45,17 @@ facebook.com / social, otherwise referral; none = (direct) / (none).
 - Café sample-kit card / QR code: `utm_source=sample-kit&utm_medium=print&utm_campaign=<café name>`
 - Email signature: `utm_source=email-signature&utm_medium=email&utm_campaign=signature`
 
-## Turn-on checklist (what still needs an ID)
+## Current setup (Dec 6 2026)
 
-1. GA4: create a property + web stream for powerhouseroasters.com, put the `G-` id in
-   `CFG.GA4_ID` (top of tracking.js). Mark `purchase` and `generate_lead` as key events.
-2. Clarity (free heatmaps): new project, put the id in `CFG.CLARITY_ID`.
-3. Netlify env vars (Site settings > Environment variables):
-   - `META_CAPI_TOKEN` (Events Manager > dataset > Settings > Conversions API)
-   - `GA4_MEASUREMENT_ID` and `GA4_API_SECRET` (GA4 > Data streams > Measurement Protocol)
-   - optional `META_TEST_EVENT_CODE` while testing, then delete it
-4. Forms -> portal: Netlify > Forms > Form notifications > add "Outgoing webhook" for
-   each of: contact, wholesale-inquiry, email-signup, pointing at the portal
-   lead-webhook URL for the Powerhouse org.
-5. Search Console: already verified; also add the site to Bing Webmaster Tools.
-6. Email popup: `ENABLED` is false in popup.js. Before turning it on, confirm the
-   Stripe promotion code POWERHOUSE10 exists, and set the MAILCHIMP_* env vars.
+- GA4: account "Powerhouse Roasters" (418768998), property 567545260, stream 16488739295, Measurement ID G-3Y5HYNPKCD (in tracking.js).
+  In GA4 Admin > Events, mark `purchase` and `generate_lead` as key events.
+- Meta: pixel/dataset 2154409848483174 (in tracking.js); Conversions API token is Netlify env META_CAPI_TOKEN.
+- Netlify env: GA4_MEASUREMENT_ID, GA4_API_SECRET, META_CAPI_TOKEN (all set; secrets are write-only in the UI).
+- Clarity: project z7n1fk5enx is loaded by the Netlify snippet "KSS Clarity". Keep CFG.CLARITY_ID empty in tracking.js or it loads twice.
+- Forms (contact, wholesale-inquiry, email-signup) -> Netlify outgoing webhook -> portal lead-webhook (site-wide hook, already present).
+
+## Still open
+
+1. Email popup: `ENABLED` is false in popup.js. Confirm Stripe promotion code POWERHOUSE10 exists and set MAILCHIMP_* env vars, then flip it on.
+2. Test with one real order: check GA4 Realtime/DebugView, Meta Events Manager > Test events (add META_TEST_EVENT_CODE temporarily), and the Stripe order metadata (ft_*/lt_*).
+3. Bing Webmaster Tools.
