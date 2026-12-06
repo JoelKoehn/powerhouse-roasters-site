@@ -21,25 +21,6 @@ function summarizeRoastNeeded(items) {
   }));
 }
 
-// Reports a sale to the KSS Growth Portal (Results -> Shop sales). Never throws and never
-// blocks the order. No customer name, email or address is sent: only the shipping state,
-// what was bought, how much, and where the buyer came from. See the portal's docs/SALES_FEED.md.
-async function reportSaleToPortal(sale) {
-  const url = process.env.PORTAL_SALE_WEBHOOK_URL;
-  if (!url) return;
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ currency: "usd", ...sale })
-    });
-    if (!res.ok) console.error("portal sale report rejected:", res.status);
-  } catch (err) {
-    console.error("portal sale report failed:", err.message);
-  }
-}
-
-
 // Reports a sale to the KSS portal (Results > Shop sales). Carries no customer
 // name, email, phone or address: only state, items, amount and attribution.
 // Never throws, so it can never break an order.
@@ -182,28 +163,6 @@ exports.handler = async (event) => {
         JSON.stringify(order, null, 2)
       );
 
-      // Tell the KSS portal about the sale (the refund follows below for blocked states).
-      await reportSaleToPortal({
-        id: session.id,
-        kind: session.mode === "subscription" ? "subscription_start" : "order",
-        amount_cents: session.amount_total || 0,
-        currency: session.currency || "usd",
-        paid_at: now,
-        state: order.shippingAddress.state || undefined,
-        items: items.map((i) => ({ name: i.name, quantity: i.quantity, amount_total: i.amount_total })),
-        attribution: session.metadata || {}
-      });
-
-      if (isUnsupportedState && order.paymentStatus === "refunded" && session.payment_intent) {
-        await reportSaleToPortal({
-          id: `refund_${session.payment_intent}`,
-          kind: "refund",
-          amount_cents: session.amount_total || 0,
-          paid_at: new Date().toISOString(),
-          state: order.shippingAddress.state || undefined
-        });
-      }
-
       // Store review request — check-review-requests scheduled function processes these 7+ days later
       if (!isUnsupportedState && order.customer?.email) {
         const reviewStore = getStore("review-requests");
@@ -231,35 +190,6 @@ exports.handler = async (event) => {
         state: session.customer_details?.address?.state || undefined,
         items: items.map((i) => ({ name: i.name, quantity: i.quantity, amount_total: i.amount_total })),
         attribution: saleAttribution(session.metadata)
-      });
-    }
-
-    // Subscription renewals (not the first payment, which checkout.session.completed already covers).
-    if (stripeEvent.type === "invoice.paid") {
-      const invoice = stripeEvent.data.object;
-      if (invoice.billing_reason === "subscription_cycle") {
-        await reportSaleToPortal({
-          id: invoice.id,
-          kind: "renewal",
-          amount_cents: invoice.amount_paid || 0,
-          currency: invoice.currency || "usd",
-          paid_at: new Date((invoice.status_transitions?.paid_at || invoice.created) * 1000).toISOString(),
-          state: invoice.customer_address?.state || undefined
-        });
-      }
-    }
-
-    // Refunds. Keyed on the payment intent so the automatic refund of a blocked-state
-    // order (reported above) and Stripe's own charge.refunded event count once, not twice.
-    if (stripeEvent.type === "charge.refunded") {
-      const charge = stripeEvent.data.object;
-      await reportSaleToPortal({
-        id: `refund_${charge.payment_intent || charge.id}`,
-        kind: "refund",
-        amount_cents: charge.amount_refunded || 0,
-        currency: charge.currency || "usd",
-        paid_at: new Date().toISOString(),
-        state: charge.shipping?.address?.state || charge.billing_details?.address?.state || undefined
       });
     }
 
