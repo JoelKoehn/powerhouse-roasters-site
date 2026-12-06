@@ -39,6 +39,37 @@ async function reportSaleToPortal(sale) {
   }
 }
 
+
+// Reports a sale to the KSS portal (Results > Shop sales). Carries no customer
+// name, email, phone or address: only state, items, amount and attribution.
+// Never throws, so it can never break an order.
+async function reportSaleToPortal(sale) {
+  const url = process.env.PORTAL_SALE_WEBHOOK_URL;
+  if (!url) return;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(sale)
+    });
+    if (!res.ok) console.error("portal sale report rejected:", res.status);
+  } catch (err) {
+    console.error("portal sale report failed:", err.message);
+  }
+}
+
+function isoFromUnix(t) {
+  return new Date((t || Math.floor(Date.now() / 1000)) * 1000).toISOString();
+}
+
+function saleAttribution(meta) {
+  const out = {};
+  for (const [k, v] of Object.entries(meta || {})) {
+    if (/^(ft_|lt_)/.test(k) || k === "fbclid" || k === "gclid" || k === "landing") out[k] = v;
+  }
+  return out;
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return {
@@ -188,6 +219,19 @@ exports.handler = async (event) => {
       // Server-side ad/analytics reporting (Meta Conversions API + GA4). Never
       // throws and never blocks the order, which is already saved above.
       if (!isUnsupportedState) await reportPurchase(session, items);
+
+      // Sales feed for the KSS portal. Blocked-state orders are sent too: the
+      // auto-refund arrives as charge.refunded, so the net comes to zero.
+      await reportSaleToPortal({
+        id: session.id,
+        kind: session.mode === "subscription" ? "subscription_start" : "order",
+        amount_cents: session.amount_total || 0,
+        currency: session.currency || "usd",
+        paid_at: isoFromUnix(session.created),
+        state: session.customer_details?.address?.state || undefined,
+        items: items.map((i) => ({ name: i.name, quantity: i.quantity, amount_total: i.amount_total })),
+        attribution: saleAttribution(session.metadata)
+      });
     }
 
     // Subscription renewals (not the first payment, which checkout.session.completed already covers).
@@ -217,6 +261,46 @@ exports.handler = async (event) => {
         paid_at: new Date().toISOString(),
         state: charge.shipping?.address?.state || charge.billing_details?.address?.state || undefined
       });
+    }
+
+    if (stripeEvent.type === "invoice.paid") {
+      const invoice = stripeEvent.data.object;
+      if (invoice.billing_reason === "subscription_cycle") {
+        const meta = invoice.subscription_details?.metadata || invoice.parent?.subscription_details?.metadata || {};
+        await reportSaleToPortal({
+          id: invoice.id,
+          kind: "renewal",
+          amount_cents: invoice.amount_paid || 0,
+          currency: invoice.currency || "usd",
+          paid_at: isoFromUnix(invoice.status_transitions?.paid_at || invoice.created),
+          state: invoice.customer_shipping?.address?.state || undefined,
+          items: (invoice.lines?.data || []).map((l) => ({
+            name: l.description || "Subscription",
+            quantity: l.quantity || 1,
+            amount_total: l.amount
+          })),
+          attribution: saleAttribution(meta)
+        });
+      }
+    }
+
+    if (stripeEvent.type === "charge.refunded") {
+      const charge = stripeEvent.data.object;
+      // amount_refunded is cumulative; send only what this event added.
+      const before = stripeEvent.data.previous_attributes?.amount_refunded || 0;
+      const delta = (charge.amount_refunded || 0) - before;
+      if (delta > 0) {
+        await reportSaleToPortal({
+          id: `refund_${charge.id}_${stripeEvent.id}`,
+          kind: "refund",
+          amount_cents: delta,
+          currency: charge.currency || "usd",
+          paid_at: isoFromUnix(stripeEvent.created),
+          state: charge.shipping?.address?.state || charge.billing_details?.address?.state || undefined,
+          items: [],
+          attribution: {}
+        });
+      }
     }
 
     return {
