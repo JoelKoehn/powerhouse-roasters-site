@@ -166,6 +166,8 @@
     `;
 
     container.appendChild(section);
+    section.id = "reviews";
+    if (location.hash === "#reviews") section.scrollIntoView();
 
     // Star rating interaction
     let selectedRating = 0;
