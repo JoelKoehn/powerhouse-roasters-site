@@ -30,6 +30,8 @@ exports.handler = async (event) => {
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       allow_promotion_codes: true,
+      billing_address_collection: "required",
+      shipping_address_collection: { allowed_countries: ["US"] },
       line_items: [
         {
           price_data: {
