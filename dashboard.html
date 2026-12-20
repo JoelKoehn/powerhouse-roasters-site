@@ -388,6 +388,7 @@
       <button class="ops-tab" onclick="showSection('inventory', this)">Inventory</button>
       <button class="ops-tab" onclick="showSection('blends', this)">Blends</button>
       <button class="ops-tab" onclick="showSection('marketing', this)">Marketing</button>
+      <button class="ops-tab" onclick="showSection('messages', this)">Messages <span id="msg-badge" class="low-stock-badge" style="display:none; margin-left:0.25rem;"></span></button>
       <button class="ops-tab" onclick="showSection('team', this)">Team</button>
     </nav>
 
@@ -592,6 +593,17 @@
           <div id="mkt-customers-list"></div>
         </div>
       </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════ MESSAGES ══════ -->
+    <section id="section-messages" class="ops-section">
+      <div class="section-title">Messages</div>
+      <p style="margin:-0.75rem 0 1rem; font-size:0.88rem; opacity:0.65;">Contact forms, wholesale inquiries and email signups from the website, newest first. Mark one handled once someone has answered it. Messages sent before December 20 aren't here.</p>
+      <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+        <button class="dashboard-tab active" id="msg-view-new" onclick="setMessageView('new')">New</button>
+        <button class="dashboard-tab" id="msg-view-handled" onclick="setMessageView('handled')">Handled</button>
+      </div>
+      <div id="messages-root"><div class="empty-state">Loading…</div></div>
     </section>
 
     <!-- ══════════════════════════════════════════════ TEAM ══════ -->
@@ -970,7 +982,7 @@
     if (btn) {
       btn.classList.add("active");
     } else {
-      const tabMap = { orders: 0, roast: 1, inventory: 2, blends: 3, marketing: 4, team: 5 };
+      const tabMap = { orders: 0, roast: 1, inventory: 2, blends: 3, marketing: 4, messages: 5, team: 6 };
       const tabs = document.querySelectorAll(".ops-tab");
       if (tabs[tabMap[name]]) tabs[tabMap[name]].classList.add("active");
     }
@@ -979,6 +991,7 @@
     if (name === "roast") renderRoastQueue();
     if (name === "marketing") { renderMarketing(); loadPendingReviews(); }
     if (name === "team") loadTeam();
+    if (name === "messages") loadMessages();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2315,6 +2328,87 @@
       (approved.length ? `<div class="plan-sub">Approved · in To Roast</div>` + approved.map(o => row(o, "")).join("") : "");
   }
 
+
+  // ═══════════════════════════════════════════════════════════
+  //  MESSAGES (website forms)
+  // ═══════════════════════════════════════════════════════════
+  let allMessages = [];
+  let messageView = "new";
+
+  function updateMessageBadge(count) {
+    const b = document.getElementById("msg-badge");
+    if (!b) return;
+    b.textContent = count;
+    b.style.display = count > 0 ? "inline-block" : "none";
+  }
+
+  async function loadMessages() {
+    try {
+      const res = await fetch("/.netlify/functions/messages", { headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      allMessages = data.messages || [];
+      updateMessageBadge(data.newCount || 0);
+      renderMessages();
+    } catch (e) {
+      const root = document.getElementById("messages-root");
+      if (root) root.innerHTML = `<div class="empty-state">Couldn't load messages. Refresh and try again.</div>`;
+    }
+  }
+
+  function setMessageView(v) {
+    messageView = v;
+    document.getElementById("msg-view-new").classList.toggle("active", v === "new");
+    document.getElementById("msg-view-handled").classList.toggle("active", v === "handled");
+    renderMessages();
+  }
+
+  function renderMessages() {
+    const root = document.getElementById("messages-root");
+    if (!root) return;
+    const list = allMessages.filter(m => (messageView === "new") === !m.handled);
+    if (!list.length) {
+      root.innerHTML = `<div class="dash-card"><div class="empty-state">${messageView === "new" ? "No new messages." : "Nothing marked handled yet."}</div></div>`;
+      return;
+    }
+    const SHOWN = new Set(["name", "email", "phone", "business", "subject", "message", "referrer", "page_source", "first_source", "last_source", "utm_campaign", "landing_page"]);
+    root.innerHTML = list.map(m => {
+      const extra = Object.entries(m.data || {}).filter(([k, v]) => !SHOWN.has(k) && v).map(([k, v]) => `<div><strong>${esc(k.replace(/-/g, " "))}:</strong> ${esc(v)}</div>`).join("");
+      const reply = m.email ? `<a class="btn btn-sm btn-gold" style="text-decoration:none;" href="mailto:${esc(encodeURIComponent(m.email).replace(/%40/g, "@"))}?subject=${esc(encodeURIComponent("Re: " + (m.subject || "Powerhouse Roasters")))}">Reply by Email</a>` : "";
+      return `
+        <div class="dash-card">
+          <div style="display:flex; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+            <div>
+              <span class="status-chip">${esc(m.formLabel || m.form)}</span>
+              <div style="font-weight:800; margin-top:0.35rem;">${esc(m.name || m.email || "No name given")}</div>
+              <div style="font-size:0.85rem; opacity:0.7;">${esc([m.email, m.phone, m.business].filter(Boolean).join(" · "))}</div>
+            </div>
+            <div style="font-size:0.8rem; opacity:0.6; text-align:right;">${new Date(m.receivedAt).toLocaleString()}${m.handled ? `<br>Handled by ${esc(m.handledBy || "someone")}` : ""}</div>
+          </div>
+          ${m.subject ? `<div style="margin-top:0.6rem; font-weight:700;">${esc(m.subject)}</div>` : ""}
+          ${m.message ? `<div style="margin-top:0.4rem; white-space:pre-wrap;">${esc(m.message)}</div>` : ""}
+          ${extra ? `<div style="margin-top:0.5rem; font-size:0.85rem;">${extra}</div>` : ""}
+          <div class="btn-row">
+            ${reply}
+            <button class="btn btn-sm btn-gray" onclick="markMessage('${jsq(m.id)}', ${m.handled ? "false" : "true"})">${m.handled ? "Move Back to New" : "Mark Handled"}</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  async function markMessage(id, handled) {
+    try {
+      const res = await fetch("/.netlify/functions/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ id, handled })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await loadMessages();
+    } catch (e) { alert("Error: " + e.message); }
+  }
+
   // ═══════════════════════════════════════════════════════════
   //  TEAM
   // ═══════════════════════════════════════════════════════════
@@ -2594,9 +2688,13 @@
   // ═══════════════════════════════════════════════════════════
   //  INIT
   // ═══════════════════════════════════════════════════════════
+  let messagePoll = null;
   function init() {
     loadOpsData();
     loadOrders();
+    loadMessages();
+    // Keep the Messages count fresh while the dashboard is open.
+    if (!messagePoll) messagePoll = setInterval(() => { if (me) loadMessages(); }, 120000);
   }
 
   checkStoredAuth();
