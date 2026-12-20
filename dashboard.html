@@ -496,11 +496,15 @@
       <datalist id="roast-level-options">
         <option value="Light"></option><option value="Medium"></option><option value="Medium-Dark"></option><option value="Dark"></option>
       </datalist>
+      <div id="blends-unsaved" class="alert-banner" style="display:none; position:sticky; top:0.5rem; z-index:5; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+        <span>⚠ Blend changes aren't saved yet. Roast sessions still use the last saved formulas.</span>
+        <button class="btn btn-sm btn-gold" onclick="saveAllBlends()">Save Now</button>
+      </div>
       <div id="blends-root"></div>
 
       <div class="btn-row">
-        <button class="btn btn-gold" onclick="saveAllBlends()">Save All Blends</button>
-        <span id="blends-saved" style="font-size:0.85rem; color:#16a34a; display:none; margin-top:0.5rem;">Saved ✓</span>
+        <button class="btn btn-gold" onclick="saveAllBlends()">Save Blend Changes</button>
+        <span id="blends-saved" style="font-size:0.85rem; color:#16a34a; display:none; margin-top:0.5rem;">Saved ✓ Roast sessions now use these formulas.</span>
       </div>
     </section>
 
@@ -1163,6 +1167,17 @@
     return result;
   }
 
+  // Blend edits stay in this editor until saved. Saving writes them to the
+  // server, which is what the roast session planner and log use.
+  let blendsDirty = false;
+  function markBlendsDirty(v = true) {
+    blendsDirty = v;
+    const bar = document.getElementById("blends-unsaved");
+    if (bar) bar.style.display = v ? "flex" : "none";
+    if (typeof renderSessionPlan === "function") renderSessionPlan();
+  }
+  window.addEventListener("beforeunload", e => { if (blendsDirty) { e.preventDefault(); e.returnValue = ""; } });
+
   function renderBlends() {
     blendEditorState = blendsObjToArrays(opsData.blends);
     renderBlendEditor();
@@ -1197,7 +1212,10 @@
             <input value="${esc(name)}" data-blend-idx="${idx}"
               onchange="renameBlend(${idx}, this.value)"
               style="font-size:1rem; font-weight:800; border:none; background:transparent; border-bottom:2px solid rgba(0,0,0,0.15); padding:0.2rem 0.35rem; font:inherit; font-weight:800;" />
-            <button class="btn btn-sm btn-red" onclick="deleteBlend(${idx})">Delete Blend</button>
+            <span style="display:flex; gap:0.4rem;">
+              <button class="btn btn-sm btn-gold" onclick="saveAllBlends()">Save</button>
+              <button class="btn btn-sm btn-red" onclick="deleteBlend(${idx})">Delete Blend</button>
+            </span>
           </div>
           ${formulaRows}
           <div class="pct-total ${isOk ? 'pct-ok' : 'pct-bad'}" id="blend-total-${idx}">Total: ${total}% ${isOk ? '✓' : '— must equal 100%'}</div>
@@ -1210,6 +1228,7 @@
     const blendName = Object.keys(blendEditorState)[blendIdx];
     if (!blendName) return;
     blendEditorState[blendName][rowIdx][field] = field === "pct" ? Number(value) || 0 : value;
+    markBlendsDirty();
     // Update total display without full re-render
     const rows = blendEditorState[blendName];
     const total = rows.reduce((s, r) => s + Number(r.pct), 0).toFixed(1);
@@ -1225,6 +1244,7 @@
     const blendName = Object.keys(blendEditorState)[blendIdx];
     if (!blendName) return;
     blendEditorState[blendName].push({ origin: ORIGINS[0], pct: 0, level: "" });
+    markBlendsDirty();
     renderBlendEditor();
   }
 
@@ -1232,6 +1252,7 @@
     const blendName = Object.keys(blendEditorState)[blendIdx];
     if (!blendName) return;
     blendEditorState[blendName].splice(rowIdx, 1);
+    markBlendsDirty();
     renderBlendEditor();
   }
 
@@ -1242,17 +1263,20 @@
     const entries = Object.entries(blendEditorState);
     entries[blendIdx][0] = newName;
     blendEditorState = Object.fromEntries(entries);
+    markBlendsDirty();
   }
 
   function deleteBlend(blendIdx) {
     const blendName = Object.keys(blendEditorState)[blendIdx];
     if (!confirm(`Delete blend "${blendName}"?`)) return;
     delete blendEditorState[blendName];
+    markBlendsDirty();
     renderBlendEditor();
   }
 
   function addBlend() {
     blendEditorState["New Blend"] = [{ origin: ORIGINS[0] || "Brazil", pct: 100, level: "" }];
+    markBlendsDirty();
     renderBlendEditor();
   }
 
@@ -1269,10 +1293,12 @@
       if (!res.ok) throw new Error(data.error);
       opsData.blends = blendsObj;
       opsData.roastLevels = roastLevels;
+      markBlendsDirty(false);
       populateRoastBlendSelect();
       const saved = document.getElementById("blends-saved");
       saved.style.display = "inline";
-      setTimeout(() => { saved.style.display = "none"; }, 2000);
+      setTimeout(() => { saved.style.display = "none"; }, 4000);
+      alert("Blends saved. Roast sessions now use these formulas.");
     } catch (e) { alert("Error saving blends: " + e.message); }
   }
 
@@ -1498,6 +1524,7 @@
     }).join("");
 
     root.innerHTML = `
+      ${blendsDirty ? `<div class="alert-banner" style="margin-top:1rem;">⚠ There are unsaved blend changes on the Blends tab. This plan uses the last saved formulas until you save them.</div>` : ""}
       <div class="plan-sub">Coffees</div>${coffees}
       <div class="plan-sub">Batches to roast · ${plan.totalGreen.toFixed(2)} lbs green total</div>${batches}
       <div class="plan-sub">Green beans from inventory</div>${totals}`;
