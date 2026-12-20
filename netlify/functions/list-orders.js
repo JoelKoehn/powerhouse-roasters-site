@@ -2,7 +2,7 @@ const { getStore, connectLambda } = require("@netlify/blobs");
 const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
 
 exports.handler = async (event) => {
-  if (!isAuthorized(event)) {
+  if (!(await isAuthorized(event))) {
     return unauthorizedResponse();
   }
 

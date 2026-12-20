@@ -1,5 +1,5 @@
 const { getStore, connectLambda } = require("@netlify/blobs");
-const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
+const { getActor, unauthorizedResponse } = require("./helpers/auth");
 
 function summarizeRoastNeeded(items) {
   const map = {};
@@ -26,7 +26,8 @@ exports.handler = async (event) => {
     };
   }
 
-  if (!isAuthorized(event)) {
+  const actor = await getActor(event);
+  if (!actor) {
     return unauthorizedResponse();
   }
 
@@ -126,7 +127,8 @@ exports.handler = async (event) => {
       roastNeeded: summarizeRoastNeeded(normalizedItems),
       notes,
       trackingNumber,
-      archived: false
+      archived: false,
+      createdBy: actor.name
     };
 
     const store = getStore("orders");

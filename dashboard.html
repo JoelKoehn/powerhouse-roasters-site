@@ -369,7 +369,13 @@
           <span class="site-title">POWERHOUSE ROASTERS</span>
         </a>
       </div>
-      <div style="font-size:0.8rem; opacity:0.6; margin-left:auto;">Operations Dashboard</div>
+      <div style="font-size:0.8rem; margin-left:auto; text-align:right;">
+        <span style="opacity:0.6;">Operations Dashboard</span>
+        <div id="whoami" style="display:none; margin-top:0.2rem;">
+          <span id="whoami-name" style="font-weight:700;"></span> ·
+          <a href="#" onclick="signOut(); return false;" style="color:inherit;">Sign out</a>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -382,6 +388,7 @@
       <button class="ops-tab" onclick="showSection('inventory', this)">Inventory</button>
       <button class="ops-tab" onclick="showSection('blends', this)">Blends</button>
       <button class="ops-tab" onclick="showSection('marketing', this)">Marketing</button>
+      <button class="ops-tab" onclick="showSection('team', this)">Team</button>
     </nav>
 
     <!-- ═══════════════════════════════════════════════ ORDERS ═══════ -->
@@ -409,6 +416,29 @@
     <!-- ══════════════════════════════════════════════ ROAST LOG ══════ -->
     <section id="section-roast" class="ops-section">
       <div class="section-title">Roast Log</div>
+
+      <div class="dash-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+          <h2 style="margin:0;">Store Restocks</h2>
+          <button class="btn btn-sm btn-dark" onclick="toggleRestockForm()">+ Request a Restock</button>
+        </div>
+        <p style="margin:0 0 0.9rem; font-size:0.88rem; opacity:0.65;">Coffee a store needs. Once someone approves a request, it moves to To Roast. It stays unpaid until it's marked paid on the Orders tab.</p>
+        <form id="restock-form" onsubmit="submitRestock(event)" style="display:none; margin-bottom:1rem;">
+          <div class="two-col">
+            <div class="field-group"><label>Store</label><input id="restock-store" placeholder="Store name" /></div>
+            <div class="field-group"><label>Coffee</label><select id="restock-blend"></select></div>
+            <div class="field-group"><label>Bags (12 oz)</label><input id="restock-bags" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 12" /></div>
+            <div class="field-group"><label>Needed by</label><input id="restock-needed" type="date" /></div>
+            <div class="field-group"><label>Price per bag (optional)</label><input id="restock-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 12.00" /></div>
+            <div class="field-group"><label>Notes</label><input id="restock-notes" placeholder="Optional" /></div>
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-gold">Send Request</button>
+            <button type="button" class="btn btn-gray" onclick="toggleRestockForm(false)">Cancel</button>
+          </div>
+        </form>
+        <div id="restock-root"><div class="empty-state">Loading…</div></div>
+      </div>
 
       <div class="dash-card">
         <h2>To Roast</h2>
@@ -561,6 +591,33 @@
           <h2>Customer List (all-time)</h2>
           <div id="mkt-customers-list"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════ TEAM ══════ -->
+    <section id="section-team" class="ops-section">
+      <div class="section-title">Team</div>
+
+      <div class="dash-card">
+        <h2>My Account</h2>
+        <div id="my-account-root"><div class="empty-state">Loading…</div></div>
+      </div>
+
+      <div class="dash-card" id="team-admin-card" style="display:none;">
+        <h2>Accounts</h2>
+        <p style="margin:0 0 0.9rem; font-size:0.88rem; opacity:0.65;">Everyone gets their own name and password, so the dashboard shows who requested, approved and logged each thing. New accounts start with a password you choose, and the person picks their own the first time they sign in.</p>
+        <div id="team-list"></div>
+        <form id="team-add-form" onsubmit="addTeamMember(event)" autocomplete="off" style="margin-top:1rem;">
+          <div class="two-col">
+            <div class="field-group"><label>Name</label><input id="team-add-name" placeholder="e.g. Mom" /></div>
+            <div class="field-group"><label>Username (for signing in)</label><input id="team-add-username" autocapitalize="none" placeholder="e.g. mom" /></div>
+            <div class="field-group"><label>Starting password (8+ characters)</label><input id="team-add-password" type="password" autocomplete="new-password" /></div>
+            <div class="field-group"><label>Role</label>
+              <select id="team-add-role"><option value="member">Member</option><option value="admin">Admin (can manage accounts)</option></select>
+            </div>
+          </div>
+          <div class="btn-row"><button type="submit" class="btn btn-gold">Add Person</button></div>
+        </form>
       </div>
     </section>
 
@@ -734,13 +791,23 @@
       <img src="images/powerhouse-logo.png" alt="" style="height:56px; margin-bottom:1rem;" />
       <div style="font-size:1.15rem; font-weight:900; margin-bottom:0.25rem;">POWERHOUSE ROASTERS</div>
       <div style="font-size:0.85rem; opacity:0.55; margin-bottom:1.5rem;">Operations Dashboard</div>
-      <input id="login-key-input" type="password" placeholder="Dashboard key"
-        style="width:100%; box-sizing:border-box; padding:0.8rem 1rem; border-radius:12px; border:1.5px solid rgba(0,0,0,0.15); font:inherit; font-size:1rem; margin-bottom:0.75rem;"
-        onkeydown="if(event.key==='Enter') submitLogin()" />
-      <button onclick="submitLogin()"
-        style="width:100%; padding:0.85rem; background:var(--gold,#c8a951); color:#1c1406; font-weight:900; font-size:1rem; border:none; border-radius:12px; cursor:pointer;">
-        Sign In
-      </button>
+      <form id="login-form" method="post" action="#" autocomplete="on" onsubmit="submitLogin(event)" style="text-align:left;">
+        <label for="login-username" style="font-size:0.8rem; font-weight:700;">Name</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
+          placeholder="e.g. joel"
+          style="width:100%; box-sizing:border-box; padding:0.8rem 1rem; border-radius:12px; border:1.5px solid rgba(0,0,0,0.15); font:inherit; font-size:1rem; margin:0.25rem 0 0.75rem;" />
+        <label for="login-key-input" style="font-size:0.8rem; font-weight:700;">Password</label>
+        <input id="login-key-input" name="password" type="password" autocomplete="current-password"
+          style="width:100%; box-sizing:border-box; padding:0.8rem 1rem; border-radius:12px; border:1.5px solid rgba(0,0,0,0.15); font:inherit; font-size:1rem; margin:0.25rem 0 0.75rem;" />
+        <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.88rem; margin-bottom:0.9rem;">
+          <input id="login-remember" type="checkbox" checked style="width:20px; height:20px;" /> Keep me signed in on this device
+        </label>
+        <button type="submit" id="login-submit"
+          style="width:100%; padding:0.85rem; background:var(--gold,#c8a951); color:#1c1406; font-weight:900; font-size:1rem; border:none; border-radius:12px; cursor:pointer;">
+          Sign In
+        </button>
+        <div style="font-size:0.75rem; opacity:0.55; margin-top:0.6rem; text-align:center;">No account yet? Leave Name blank and use the shared dashboard key.</div>
+      </form>
       <div id="login-error" style="color:#b91c1c; font-size:0.85rem; margin-top:0.75rem; display:none;">Incorrect key. Try again.</div>
     </div>
   </div>
@@ -750,35 +817,114 @@
   // ═══════════════════════════════════════════════════════════
   //  AUTH
   // ═══════════════════════════════════════════════════════════
-  let adminKey = sessionStorage.getItem("ph_admin_key") || "";
+  // Sign-in: each person has their own name and password, which the browser
+  // can save. The session token is kept in localStorage when "Keep me signed
+  // in" is ticked (30 days), otherwise only for this browser session. The
+  // shared dashboard key still works as a backup (leave Name blank).
+  let adminKey = "";
+  let authToken = "";
+  let me = null;
+  function loadStoredAuth() {
+    try {
+      authToken = localStorage.getItem("ph_session") || sessionStorage.getItem("ph_session") || "";
+      adminKey = authToken ? "" : (localStorage.getItem("ph_admin_key") || sessionStorage.getItem("ph_admin_key") || "");
+    } catch (e) { authToken = ""; adminKey = ""; }
+  }
+  loadStoredAuth();
 
-  function submitLogin() {
-    const val = document.getElementById("login-key-input").value.trim();
-    if (!val) return;
-    // Verify key against the API before granting access
-    fetch("/.netlify/functions/list-orders", {
-      headers: { "x-admin-key": val }
-    }).then(res => {
-      if (res.ok || res.status === 200) {
-        adminKey = val;
-        sessionStorage.setItem("ph_admin_key", val);
-        document.getElementById("login-overlay").style.display = "none";
-        init();
-      } else {
-        document.getElementById("login-error").textContent = "Incorrect key. Try again.";
-        document.getElementById("login-error").style.display = "block";
-        document.getElementById("login-key-input").value = "";
-        document.getElementById("login-key-input").focus();
-      }
-    }).catch(() => {
-      document.getElementById("login-error").textContent = "Couldn't reach the server. Check your connection and try again.";
-      document.getElementById("login-error").style.display = "block";
-    });
+  function authHeaders() {
+    return authToken ? { "x-session-token": authToken } : { "x-admin-key": adminKey };
   }
 
-  // If we already have a cached key, skip login
-  if (adminKey) {
+  function clearStoredAuth() {
+    ["ph_session", "ph_admin_key"].forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} });
+    authToken = ""; adminKey = ""; me = null;
+  }
+
+  function showLogin(message) {
+    document.getElementById("login-overlay").style.display = "flex";
+    document.getElementById("whoami").style.display = "none";
+    const err = document.getElementById("login-error");
+    if (message) { err.textContent = message; err.style.display = "block"; } else { err.style.display = "none"; }
+  }
+
+  function setSignedIn(user) {
+    me = user;
     document.getElementById("login-overlay").style.display = "none";
+    document.getElementById("whoami").style.display = "block";
+    document.getElementById("whoami-name").textContent = user.name;
+  }
+
+  async function submitLogin(e) {
+    if (e) e.preventDefault();
+    const form = document.getElementById("login-form");
+    const username = document.getElementById("login-username").value.trim();
+    const password = document.getElementById("login-key-input").value;
+    const remember = document.getElementById("login-remember").checked;
+    if (!password) return;
+    const btn = document.getElementById("login-submit");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/.netlify/functions/auth-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, remember })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showLogin(data.error || "Incorrect name or password.");
+        document.getElementById("login-key-input").value = "";
+        document.getElementById("login-key-input").focus();
+        return;
+      }
+      clearStoredAuth();
+      const box = remember ? localStorage : sessionStorage;
+      if (data.sharedKey) { adminKey = password; box.setItem("ph_admin_key", password); }
+      else { authToken = data.token; box.setItem("ph_session", data.token); }
+      // Ask the browser to offer saving this login (Chrome, Edge, Android).
+      try { if (window.PasswordCredential) await navigator.credentials.store(new PasswordCredential(form)); } catch (err) {}
+      document.getElementById("login-key-input").value = "";
+      setSignedIn(data.user);
+      init();
+      if (data.mustChangePassword) {
+        showSection("team");
+        alert("Welcome! Please choose your own password now on the Team tab.");
+      }
+    } catch (err) {
+      showLogin("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function signOut() {
+    clearStoredAuth();
+    location.reload();
+  }
+
+  // Any signed-out answer from the server sends you back to the sign-in box.
+  const _fetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const res = await _fetch(...args);
+    const url = String(args[0] || "");
+    if (res.status === 401 && url.includes("/.netlify/functions/") && !url.includes("auth-login")) {
+      clearStoredAuth();
+      showLogin("You were signed out. Please sign in again.");
+    }
+    return res;
+  };
+
+  async function checkStoredAuth() {
+    if (!authToken && !adminKey) return showLogin();
+    try {
+      const res = await _fetch("/.netlify/functions/auth-login", { headers: authHeaders() });
+      if (!res.ok) { clearStoredAuth(); return showLogin(); }
+      const data = await res.json();
+      setSignedIn(data.user);
+      init();
+    } catch (e) {
+      showLogin("Couldn't reach the server. Check your connection and try again.");
+    }
   }
 
   // Names, notes and reviews are typed by other people, so they are always
@@ -824,7 +970,7 @@
     if (btn) {
       btn.classList.add("active");
     } else {
-      const tabMap = { orders: 0, roast: 1, inventory: 2, blends: 3, marketing: 4 };
+      const tabMap = { orders: 0, roast: 1, inventory: 2, blends: 3, marketing: 4, team: 5 };
       const tabs = document.querySelectorAll(".ops-tab");
       if (tabs[tabMap[name]]) tabs[tabMap[name]].classList.add("active");
     }
@@ -832,6 +978,7 @@
     if (name === "orders" && allOrders.length === 0) loadOrders();
     if (name === "roast") renderRoastQueue();
     if (name === "marketing") { renderMarketing(); loadPendingReviews(); }
+    if (name === "team") loadTeam();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -840,7 +987,7 @@
   async function loadOpsData() {
     try {
       const res = await fetch("/.netlify/functions/get-ops-data", {
-        headers: { "x-admin-key": adminKey }
+        headers: authHeaders()
       });
       if (!res.ok) {
         alert("Couldn't load inventory/blends data (server error). Try refreshing the page.");
@@ -865,6 +1012,7 @@
     populateRoastBlendSelect();
     renderRoastLog();
     renderOriginsManager();
+    populateRestockBlends();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -925,7 +1073,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-inventory", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ inventory: opsData.inventory })
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
@@ -950,7 +1098,7 @@
     try {
       const res = await fetch("/.netlify/functions/log-gift", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ blend: blendName, bags, recipient, date: todayLocal() })
       });
       const data = await res.json();
@@ -1048,7 +1196,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-inventory", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ inventory: opsData.inventory })
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
@@ -1082,7 +1230,7 @@
     try {
       const res = await fetch("/.netlify/functions/save-roast-loss", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ roastLoss })
       });
       const data = await res.json();
@@ -1094,7 +1242,7 @@
     try {
       const res = await fetch("/.netlify/functions/save-origins", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ origins: ORIGINS })
       });
       const data = await res.json();
@@ -1286,7 +1434,7 @@
       const roastLevels = blendLevelsFromState(blendEditorState);
       const res = await fetch("/.netlify/functions/save-blends", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ blends: blendsObj, roastLevels })
       });
       const data = await res.json();
@@ -1554,7 +1702,7 @@
     try {
       const res = await fetch("/.netlify/functions/log-roast-session", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           date: roastSession.date,
           notes: roastSession.notes,
@@ -1603,7 +1751,7 @@
           <div class="log-row" style="display:block;">
             <div style="display:flex; justify-content:space-between; gap:0.75rem; margin-bottom:0.3rem;">
               <strong>${esc(s.date || "—")}</strong>
-              <span style="opacity:0.7; font-size:0.82rem;">${esc(s.totalGreen)} lbs green in · ${esc((s.batches || []).length)} batches</span>
+              <span style="opacity:0.7; font-size:0.82rem;">${esc(s.totalGreen)} lbs green in · ${esc((s.batches || []).length)} batches${s.loggedBy ? ` · logged by ${esc(s.loggedBy)}` : ""}</span>
             </div>
             ${rows}
             <small style="opacity:0.6;">Green used: ${esc(green)}${s.notes ? ` · ${esc(s.notes)}` : ""}</small>
@@ -1637,7 +1785,7 @@
   async function loadOrders() {
     try {
       const res = await fetch("/.netlify/functions/list-orders", {
-        headers: { "x-admin-key": adminKey }
+        headers: authHeaders()
       });
       const data = await res.json();
       if (!res.ok) { alert(data.error || "Failed to load orders"); return; }
@@ -1657,6 +1805,7 @@
     allOrders.forEach(order => {
       if (normalizeDashboardStatus(order) !== "active") return;
       if (order.fulfillmentStatus === "DO NOT FULFILL") return;
+      if (order.approvalStatus && order.approvalStatus !== "approved") return; // restock waiting for approval
 
       (order.roastNeeded || []).forEach(item => {
         const remaining = item.quantity - (item.roasted || 0);
@@ -1664,7 +1813,7 @@
         totals[item.name] = (totals[item.name] || 0) + remaining;
         lines.push({
           orderId: order.id,
-          customerName: order.customer?.name || "Order",
+          customerName: (order.customer?.name || "Order") + (order.orderType === "Store Restock" ? ` (restock${order.neededBy ? `, needed ${order.neededBy}` : ""})` : ""),
           blend: item.name,
           remaining
         });
@@ -1724,6 +1873,7 @@
     const root = document.getElementById("roast-queue-root");
     if (!root) return;
 
+    renderRestocks();
     if (roastSession) renderRoastSession();
     const { totals, lines } = computeRoastQueue();
     const totalEntries = Object.entries(totals).sort(([, a], [, b]) => b - a);
@@ -1796,6 +1946,8 @@
             </div>
             <div class="order-id">${esc(order.id)}</div>
             <span class="status-chip">${esc((order.dashboardStatus || "active").toUpperCase())}</span>
+            ${order.approvalStatus === "pending" ? `<span class="low-stock-badge">WAITING FOR APPROVAL</span>` : ""}
+            ${whoLine(order) ? `<div style="font-size:0.78rem; opacity:0.65; margin-top:0.3rem;">${esc(whoLine(order))}</div>` : ""}
           </div>
           <div style="text-align:right;">
             <div style="font-size:1.2rem; font-weight:900;">$${((order.amountTotal || 0) / 100).toFixed(2)}</div>
@@ -1860,7 +2012,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           orderId,
           fulfillmentStatus: document.getElementById(`fulfillment-${orderId}`)?.value || "",
@@ -1879,7 +2031,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ orderId, dashboardStatus: status })
       });
       const data = await res.json();
@@ -1913,7 +2065,7 @@
     try {
       const res = await fetch("/.netlify/functions/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           customer: { name: customerName, email: customerEmail },
           items: [{ name: itemName, quantity: itemQuantity, unit_amount: itemPrice, grind: itemGrind }],
@@ -2026,7 +2178,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -2050,13 +2202,221 @@
     try {
       const res = await fetch("/.netlify/functions/delete-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ orderId })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete");
       await loadOrders();
     } catch (e) { alert(e.message); }
+  }
+
+
+  // ═══════════════════════════════════════════════════════════
+  //  STORE RESTOCKS
+  // ═══════════════════════════════════════════════════════════
+  function whoLine(order) {
+    const bits = [];
+    if (order.requestedBy) bits.push(`Requested by ${order.requestedBy}`);
+    else if (order.createdBy) bits.push(`Created by ${order.createdBy}`);
+    if (order.recordedBy) bits.push(`Recorded by ${order.recordedBy}`);
+    if (order.approvedBy) bits.push(`Approved by ${order.approvedBy}`);
+    if (order.declinedBy) bits.push(`Declined by ${order.declinedBy}`);
+    if (order.updatedBy) bits.push(`Last change by ${order.updatedBy}`);
+    return bits.join(" · ");
+  }
+
+  function populateRestockBlends() {
+    const sel = document.getElementById("restock-blend");
+    if (sel) sel.innerHTML = Object.keys(opsData.blends).map(b => `<option>${esc(b)}</option>`).join("");
+  }
+
+  function toggleRestockForm(show) {
+    const f = document.getElementById("restock-form");
+    const open = show === undefined ? f.style.display === "none" : show;
+    f.style.display = open ? "block" : "none";
+    if (open) document.getElementById("restock-store").focus();
+  }
+
+  async function submitRestock(e) {
+    e.preventDefault();
+    const priceRaw = document.getElementById("restock-price").value;
+    const body = {
+      action: "request",
+      store: document.getElementById("restock-store").value.trim(),
+      blend: document.getElementById("restock-blend").value,
+      bags: Number(document.getElementById("restock-bags").value),
+      neededBy: document.getElementById("restock-needed").value,
+      notes: document.getElementById("restock-notes").value.trim(),
+      unitPrice: priceRaw ? Math.round(Number(priceRaw) * 100) : 0
+    };
+    if (!body.store) { alert("Enter the store's name."); return; }
+    if (!Number.isInteger(body.bags) || body.bags <= 0) { alert("Enter a whole number of bags."); return; }
+    try {
+      const res = await fetch("/.netlify/functions/restock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      ["restock-store", "restock-bags", "restock-needed", "restock-price", "restock-notes"].forEach(id => { document.getElementById(id).value = ""; });
+      toggleRestockForm(false);
+      await loadOrders();
+    } catch (err) { alert("Error sending request: " + err.message); }
+  }
+
+  async function decideRestock(orderId, action) {
+    let reason = "";
+    if (action === "decline") {
+      if (!confirm("Decline this restock request? It moves to Archived.")) return;
+      reason = prompt("Reason (optional)", "") || "";
+    }
+    try {
+      const res = await fetch("/.netlify/functions/restock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ action, orderId, reason })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await loadOrders();
+    } catch (err) { alert("Error: " + err.message); }
+  }
+
+  function renderRestocks() {
+    const root = document.getElementById("restock-root");
+    if (!root) return;
+    const restocks = allOrders.filter(o => o.orderType === "Store Restock" && normalizeDashboardStatus(o) === "active");
+    const pending = restocks.filter(o => o.approvalStatus === "pending");
+    const approved = restocks.filter(o => o.approvalStatus === "approved");
+    if (!restocks.length) {
+      root.innerHTML = `<div class="empty-state">No open restock requests.</div>`;
+      return;
+    }
+    const row = (o, actions) => {
+      const item = (o.items || [])[0] || {};
+      const left = (o.roastNeeded || []).reduce((s, i) => s + Math.max(0, i.quantity - (i.roasted || 0)), 0);
+      return `
+        <div class="inv-item" style="flex-wrap:wrap; gap:0.4rem 0.75rem;">
+          <div style="flex:1; min-width:180px;">
+            <strong>${esc(o.customer?.name || "Store")}</strong> · ${esc(item.name || "")} · ${esc(item.quantity || 0)} bags
+            <div style="font-size:0.78rem; opacity:0.65;">${o.neededBy ? `Needed by ${esc(o.neededBy)} · ` : ""}${esc(whoLine(o))}${o.approvalStatus === "approved" ? ` · ${left} bags still to roast` : ""}${o.notes ? ` · ${esc(o.notes)}` : ""}</div>
+          </div>
+          ${actions}
+        </div>`;
+    };
+    root.innerHTML =
+      (pending.length ? `<div class="plan-sub">Waiting for approval</div>` + pending.map(o => row(o, `
+          <span style="display:flex; gap:0.4rem;">
+            <button class="btn btn-sm btn-gold" onclick="decideRestock('${jsq(o.id)}', 'approve')">Approve</button>
+            <button class="btn btn-sm btn-gray" onclick="decideRestock('${jsq(o.id)}', 'decline')">Decline</button>
+          </span>`)).join("") : "") +
+      (approved.length ? `<div class="plan-sub">Approved · in To Roast</div>` + approved.map(o => row(o, "")).join("") : "");
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  TEAM
+  // ═══════════════════════════════════════════════════════════
+  async function loadTeam() {
+    const mine = document.getElementById("my-account-root");
+    const adminCard = document.getElementById("team-admin-card");
+    try {
+      const res = await fetch("/.netlify/functions/team", { headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const usingSharedKey = data.me.username === "shared-key";
+      mine.innerHTML = usingSharedKey
+        ? `<p style="margin:0; font-size:0.9rem;">You're signed in with the shared dashboard key. Add accounts below, then sign out and sign in with your own name and password.</p>`
+        : `<p style="margin:0 0 0.75rem; font-size:0.9rem;">Signed in as <strong>${esc(data.me.name)}</strong> (${esc(data.me.username)}, ${esc(data.me.role)}).</p>
+          <form onsubmit="changeOwnPassword(event)" autocomplete="on">
+            <input type="text" name="username" autocomplete="username" value="${esc(data.me.username)}" style="display:none;" readonly />
+            <div class="two-col">
+              <div class="field-group"><label>Current password</label><input id="pw-current" type="password" autocomplete="current-password" /></div>
+              <div class="field-group"><label>New password (8+ characters)</label><input id="pw-new" type="password" autocomplete="new-password" /></div>
+            </div>
+            <div class="btn-row"><button type="submit" class="btn btn-gold">Change Password</button></div>
+          </form>`;
+      adminCard.style.display = data.me.role === "admin" ? "block" : "none";
+      if (data.me.role === "admin") renderTeamList(data.users, data.me);
+    } catch (err) {
+      mine.innerHTML = `<div class="empty-state">Couldn't load your account. Refresh and try again.</div>`;
+    }
+  }
+
+  function renderTeamList(users, meUser) {
+    const root = document.getElementById("team-list");
+    if (!users.length) { root.innerHTML = `<div class="empty-state">No accounts yet. Add the first one below.</div>`; return; }
+    root.innerHTML = users.map(u => `
+      <div class="inv-item" style="flex-wrap:wrap; gap:0.4rem 0.75rem;">
+        <div style="flex:1; min-width:160px;">
+          <strong>${esc(u.name)}</strong> <span style="opacity:0.6;">(${esc(u.username)})</span>
+          <div style="font-size:0.78rem; opacity:0.65;">${u.role === "admin" ? "Admin" : "Member"}${u.lastLoginAt ? ` · last signed in ${new Date(u.lastLoginAt).toLocaleDateString()}` : " · hasn't signed in yet"}</div>
+        </div>
+        <span style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-gray" onclick="teamAction('set-role', '${jsq(u.username)}', '${u.role === "admin" ? "member" : "admin"}')">${u.role === "admin" ? "Make Member" : "Make Admin"}</button>
+          <button class="btn btn-sm btn-gray" onclick="teamAction('reset', '${jsq(u.username)}')">Reset Password</button>
+          ${u.username === meUser.username ? "" : `<button class="btn btn-sm btn-red" onclick="teamAction('remove', '${jsq(u.username)}')">Remove</button>`}
+        </span>
+      </div>`).join("");
+  }
+
+  async function teamPost(body) {
+    const res = await fetch("/.netlify/functions/team", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  }
+
+  async function addTeamMember(e) {
+    e.preventDefault();
+    const body = {
+      action: "create",
+      name: document.getElementById("team-add-name").value.trim(),
+      username: document.getElementById("team-add-username").value.trim().toLowerCase(),
+      password: document.getElementById("team-add-password").value,
+      role: document.getElementById("team-add-role").value
+    };
+    try {
+      await teamPost(body);
+      ["team-add-name", "team-add-username", "team-add-password"].forEach(id => { document.getElementById(id).value = ""; });
+      alert(`${body.name} can now sign in as "${body.username}" with the starting password you chose. They'll be asked to pick their own.`);
+      loadTeam();
+    } catch (err) { alert("Error adding person: " + err.message); }
+  }
+
+  async function teamAction(action, username, role) {
+    try {
+      if (action === "remove") {
+        if (!confirm(`Remove ${username}'s account? They won't be able to sign in.`)) return;
+        await teamPost({ action, username });
+      } else if (action === "reset") {
+        const password = prompt(`New starting password for ${username} (8+ characters). They'll pick their own next time they sign in.`, "");
+        if (!password) return;
+        await teamPost({ action, username, password });
+        alert("Password reset.");
+      } else if (action === "set-role") {
+        await teamPost({ action, username, role });
+      }
+      loadTeam();
+    } catch (err) { alert("Error: " + err.message); }
+  }
+
+  async function changeOwnPassword(e) {
+    e.preventDefault();
+    try {
+      await teamPost({
+        action: "change-own",
+        currentPassword: document.getElementById("pw-current").value,
+        newPassword: document.getElementById("pw-new").value
+      });
+      alert("Password changed. Please sign in again with your new password.");
+      signOut();
+    } catch (err) { alert("Error: " + err.message); }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2176,7 +2536,7 @@
     try {
       const res = await fetch("/.netlify/functions/update-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ orderId, paymentStatus: "paid" })
       });
       const data = await res.json();
@@ -2194,7 +2554,7 @@
   async function loadPendingReviews() {
     const listEl = document.getElementById("mkt-reviews-list");
     try {
-      const res = await fetch("/.netlify/functions/list-reviews", { headers: { "x-admin-key": adminKey } });
+      const res = await fetch("/.netlify/functions/list-reviews", { headers: authHeaders() });
       if (!res.ok) throw new Error();
       pendingReviews = (await res.json()).reviews || [];
     } catch (e) {
@@ -2223,7 +2583,7 @@
     try {
       const res = await fetch("/.netlify/functions/approve-review", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ slug: r.productSlug, id: r.id, action })
       });
       if (!res.ok) throw new Error((await res.json()).error);
@@ -2239,7 +2599,7 @@
     loadOrders();
   }
 
-  if (adminKey) init();
+  checkStoredAuth();
   </script>
 </body>
 </html>

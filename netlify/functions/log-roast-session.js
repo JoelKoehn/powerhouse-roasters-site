@@ -1,5 +1,5 @@
 const { getStore, connectLambda } = require("@netlify/blobs");
-const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
+const { getActor, unauthorizedResponse } = require("./helpers/auth");
 const { planSession, r2 } = require("../../roast-plan.js");
 
 // Logs a whole roast night: several coffees, each with finished pounds and a
@@ -10,7 +10,8 @@ exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }
-  if (!isAuthorized(event)) return unauthorizedResponse();
+  const actor = await getActor(event);
+  if (!actor) return unauthorizedResponse();
 
   try {
     connectLambda(event);
@@ -68,6 +69,9 @@ exports.handler = async (event) => {
         }
         orders[key] = JSON.parse(raw);
       }
+      if (orders[key].approvalStatus && orders[key].approvalStatus !== "approved") {
+        return { statusCode: 400, body: JSON.stringify({ error: `The restock for ${orders[key].customer?.name || "that store"} hasn't been approved yet` }) };
+      }
       const hasLine = (orders[key].roastNeeded || []).some(i => i.name === line.blend);
       if (!hasLine) {
         return { statusCode: 400, body: JSON.stringify({ error: `That order has no ${line.blend} on it` }) };
@@ -94,6 +98,7 @@ exports.handler = async (event) => {
       const allDone = order.roastNeeded.every(i => (i.roasted || 0) >= i.quantity);
       if (allDone && order.fulfillmentStatus === "Needs Roast") order.fulfillmentStatus = "Roasted";
       order.updatedAt = new Date().toISOString();
+      order.updatedBy = actor.name;
       touched.add(key);
     }
 
@@ -106,7 +111,8 @@ exports.handler = async (event) => {
       greenUsed: plan.greenByOrigin,
       batches: plan.batches,
       totalGreen: plan.totalGreen,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      loggedBy: actor.name
     };
     roastLog.unshift(session);
 

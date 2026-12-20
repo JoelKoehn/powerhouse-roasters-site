@@ -1,5 +1,5 @@
 const { getStore, connectLambda } = require("@netlify/blobs");
-const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
+const { getActor, unauthorizedResponse } = require("./helpers/auth");
 const { sendShippedEmail } = require("./helpers/shipped-email");
 
 exports.handler = async (event) => {
@@ -10,7 +10,8 @@ exports.handler = async (event) => {
     };
   }
 
-  if (!isAuthorized(event)) {
+  const actor = await getActor(event);
+  if (!actor) {
     return unauthorizedResponse();
   }
 
@@ -157,6 +158,7 @@ exports.handler = async (event) => {
     }
 
     order.updatedAt = new Date().toISOString();
+    order.updatedBy = actor.name;
 
     await store.set(key, JSON.stringify(order, null, 2));
 

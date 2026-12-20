@@ -6,7 +6,7 @@ exports.handler = async (event) => {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }
 
-  if (!isAuthorized(event)) return unauthorizedResponse();
+  if (!(await isAuthorized(event))) return unauthorizedResponse();
 
   try {
     connectLambda(event);

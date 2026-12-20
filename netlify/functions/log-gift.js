@@ -1,5 +1,5 @@
 const { getStore, connectLambda } = require("@netlify/blobs");
-const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
+const { getActor, unauthorizedResponse } = require("./helpers/auth");
 const { RETAIL_BAG_CENTS } = require("../../roast-plan.js");
 
 // Records bags given away as a gift. Gifts are not a loss: the coffee is paid
@@ -10,7 +10,8 @@ exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }
-  if (!isAuthorized(event)) return unauthorizedResponse();
+  const actor = await getActor(event);
+  if (!actor) return unauthorizedResponse();
 
   try {
     connectLambda(event);
@@ -60,7 +61,8 @@ exports.handler = async (event) => {
       roastNeeded: [{ name: blend, quantity: qty, roasted: qty }],
       notes: String(notes || "").slice(0, 500),
       trackingNumber: "",
-      archived: false
+      archived: false,
+      recordedBy: actor.name
     };
 
     inventory.shelf[blend] = have - qty;

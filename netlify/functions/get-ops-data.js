@@ -34,7 +34,7 @@ const DEFAULT_INVENTORY = {
 };
 
 exports.handler = async (event) => {
-  if (!isAuthorized(event)) return unauthorizedResponse();
+  if (!(await isAuthorized(event))) return unauthorizedResponse();
 
   try {
     connectLambda(event);

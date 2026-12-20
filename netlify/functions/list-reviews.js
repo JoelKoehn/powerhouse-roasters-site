@@ -3,7 +3,7 @@ const { isAuthorized, unauthorizedResponse } = require("./helpers/auth");
 
 // Reviews waiting for approval, for the dashboard.
 exports.handler = async (event) => {
-  if (!isAuthorized(event)) return unauthorizedResponse();
+  if (!(await isAuthorized(event))) return unauthorizedResponse();
 
   try {
     connectLambda(event);
