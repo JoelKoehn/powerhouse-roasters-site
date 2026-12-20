@@ -870,6 +870,7 @@
   async function submitLogin(e) {
     if (e) e.preventDefault();
     const form = document.getElementById("login-form");
+    document.getElementById("login-key-input").type = "password"; // hide it again if it was shown
     const username = document.getElementById("login-username").value.trim();
     const password = document.getElementById("login-key-input").value;
     const remember = document.getElementById("login-remember").checked;
@@ -2688,6 +2689,40 @@
   // ═══════════════════════════════════════════════════════════
   //  INIT
   // ═══════════════════════════════════════════════════════════
+  // Show/hide button on every password box, including ones drawn later.
+  const EYE_OPEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_SHUT = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>';
+  function addPasswordEye(input) {
+    if (input.dataset.eye) return;
+    input.dataset.eye = "1";
+    const wrap = document.createElement("span");
+    wrap.style.cssText = "position:relative; display:block;";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    input.style.paddingRight = "3rem";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Show password");
+    btn.title = "Show password";
+    btn.innerHTML = EYE_OPEN;
+    btn.style.cssText = "position:absolute; right:0.4rem; top:50%; transform:translateY(-50%); margin-top:" + (parseFloat(getComputedStyle(input).marginTop || 0) - parseFloat(getComputedStyle(input).marginBottom || 0)) / 2 + "px; background:none; border:none; padding:0.5rem; cursor:pointer; color:#555; display:flex; align-items:center;";
+    btn.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.innerHTML = show ? EYE_SHUT : EYE_OPEN;
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      btn.title = show ? "Hide password" : "Show password";
+      input.focus();
+    });
+    wrap.appendChild(btn);
+  }
+  function addPasswordEyes(root) {
+    (root || document).querySelectorAll('input[type="password"]').forEach(addPasswordEye);
+  }
+  addPasswordEyes();
+  new MutationObserver(muts => {
+    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) addPasswordEyes(n.matches?.('input[type="password"]') ? n.parentNode : n);
+  }).observe(document.body, { childList: true, subtree: true });
   let messagePoll = null;
   function init() {
     loadOpsData();
