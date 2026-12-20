@@ -2424,7 +2424,8 @@
       mine.innerHTML = usingSharedKey
         ? `<p style="margin:0; font-size:0.9rem;">You're signed in with the shared dashboard key. Add accounts below, then sign out and sign in with your own name and password.</p>`
         : `<p style="margin:0 0 0.75rem; font-size:0.9rem;">Signed in as <strong>${esc(data.me.name)}</strong> (${esc(data.me.username)}, ${esc(data.me.role)}).</p>
-          <form onsubmit="changeOwnPassword(event)" autocomplete="on">
+          <button type="button" class="btn btn-sm btn-gray" onclick="this.style.display='none'; this.nextElementSibling.style.display='block';">Change My Password</button>
+          <form onsubmit="changeOwnPassword(event)" autocomplete="on" style="display:none;">
             <input type="text" name="username" autocomplete="username" value="${esc(data.me.username)}" style="display:none;" readonly />
             <div class="two-col">
               <div class="field-group"><label>Current password</label><input id="pw-current" type="password" autocomplete="current-password" /></div>
