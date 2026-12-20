@@ -173,6 +173,30 @@
       font-weight: 800;
     }
     .chip-shelf { background: #d1fae5; color: #065f46; }
+    .chip-house { background: #fef3c7; color: #92400e; }
+    .session-line {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.6fr auto;
+      gap: 0.6rem;
+      align-items: end;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+    }
+    .session-line .field-group { margin: 0; }
+    .session-line .order-pick { grid-column: 1 / -1; }
+    @media (max-width: 700px) {
+      .session-line { grid-template-columns: 1fr 1fr; }
+      .session-line .line-remove { grid-column: 2; justify-self: end; }
+    }
+    .batch-row {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.7rem 0.85rem; margin-bottom: 0.45rem;
+      border-radius: 12px; background: rgba(0,0,0,0.035); font-size: 0.95rem;
+    }
+    .batch-row input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+    .batch-row.done { opacity: 0.45; text-decoration: line-through; }
+    .batch-lbs { margin-left: auto; font-weight: 900; font-size: 1.1rem; white-space: nowrap; }
+    .plan-sub { font-size: 0.78rem; font-weight: 700; opacity: 0.55; text-transform: uppercase; letter-spacing: 0.04em; margin: 1rem 0 0.5rem; }
     .chip-order { background: #dbeafe; color: #1e40af; }
     @media (max-width: 700px) {
       .log-row { grid-template-columns: 1fr 1fr; }
@@ -393,46 +417,8 @@
       </div>
 
       <div class="dash-card">
-        <h2>Log a Roast Session</h2>
-        <div class="two-col">
-          <div class="field-group">
-            <label>Blend</label>
-            <select id="roast-blend"></select>
-          </div>
-          <div class="field-group">
-            <label>Roast Type</label>
-            <select id="roast-type">
-              <option value="shelf">Shelf Roast — adds to shelf stock</option>
-              <option value="order">Order Roast — fulfills a specific order</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label>Lbs Roasted (green weight in)</label>
-            <input id="roast-lbs" type="number" min="0.1" step="0.1" placeholder="e.g. 20" />
-          </div>
-          <div class="field-group" id="bags-filled-field">
-            <label id="bags-filled-label">Bags Filled (shelf stock out)</label>
-            <input id="roast-bags" type="number" min="1" step="1" placeholder="e.g. 24" />
-          </div>
-          <div class="field-group">
-            <label>Date</label>
-            <input id="roast-date" type="date" />
-          </div>
-          <div class="field-group" id="order-id-field" style="display:none;">
-            <label>Order ID (for order roasts)</label>
-            <input id="roast-order-id" placeholder="Order ID" />
-          </div>
-          <div class="field-group">
-            <label>Notes</label>
-            <input id="roast-notes" placeholder="Optional notes" />
-          </div>
-        </div>
-
-        <div id="roast-green-preview" style="margin-top:0.75rem; font-size:0.88rem; opacity:0.7;"></div>
-
-        <div class="btn-row">
-          <button class="btn btn-gold" onclick="submitRoast()">Log Roast Session</button>
-        </div>
+        <h2>Roast Session</h2>
+        <div id="roast-session-root"><div class="empty-state">Loading…</div></div>
       </div>
 
       <div class="dash-card">
@@ -506,6 +492,10 @@
         <button class="btn btn-dark" onclick="addBlend()">+ New Blend</button>
       </div>
 
+      <p style="margin:-0.5rem 0 1rem; font-size:0.88rem; opacity:0.65;">Roast level is optional. When the same origin has different roast levels in two blends (like Brazil roasted Dark for Full Power Dark and Medium for Range Line), a roast session keeps them in separate batches. Inventory still comes out of the one green pile.</p>
+      <datalist id="roast-level-options">
+        <option value="Light"></option><option value="Medium"></option><option value="Medium-Dark"></option><option value="Dark"></option>
+      </datalist>
       <div id="blends-root"></div>
 
       <div class="btn-row">
@@ -530,7 +520,15 @@
         </div>
         <div class="stat-card">
           <div class="stat-number" id="mkt-commission">—</div>
-          <div class="stat-label">Commission Owed (3%, This Month)</div>
+          <div class="stat-label">Commission Owed (3%, This Month, gifts excluded)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="mkt-gifts">—</div>
+          <div class="stat-label">Gifts at Retail (This Month, in revenue)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="mkt-house">—</div>
+          <div class="stat-label" id="mkt-house-lbs">House Use Loss (This Month)</div>
         </div>
         <div class="stat-card">
           <div class="stat-number" id="mkt-customers">—</div>
@@ -595,6 +593,7 @@
             <option value="invoice">Invoice</option>
             <option value="stripe">Stripe</option>
             <option value="check">Check</option>
+            <option value="gift">Gift</option>
           </select>
         </div>
         <div class="field-group">
@@ -677,6 +676,7 @@
             <option value="invoice">Invoice</option>
             <option value="stripe">Stripe</option>
             <option value="check">Check</option>
+            <option value="gift">Gift</option>
           </select>
         </div>
         <div class="field-group">
@@ -741,6 +741,7 @@
     </div>
   </div>
 
+  <script src="/roast-plan.js"></script>
   <script>
   // ═══════════════════════════════════════════════════════════
   //  AUTH
@@ -806,7 +807,7 @@
   let roastLoss = {}; // { originName: percentLostDuringRoasting }
   const DEFAULT_ROAST_LOSS_PCT = 15;
   const FINISHED_BAG_LBS = 0.75; // 12oz — matches the size on every product page
-  const COMMISSION_RATE = 0.03; // 3% commission on all paid sales — shelf stock is family/hay-customer use, not a sale, so it never becomes an order and is excluded automatically
+  const COMMISSION_RATE = 0.03; // 3% commission on paid sales; gift orders count as revenue but are left out of commission
 
   // ═══════════════════════════════════════════════════════════
   //  NAV
@@ -892,6 +893,8 @@
             style="width:52px; padding:0.25rem 0.4rem; border-radius:8px; border:1px solid rgba(0,0,0,0.15); font:inherit; font-size:0.8rem;" />
           <button class="btn btn-sm btn-gold" style="padding:0.25rem 0.6rem; font-size:0.78rem;"
             onclick="quickAddShelf('${jsq(name)}')">+ bags</button>
+          <button class="btn btn-sm btn-gray" style="padding:0.25rem 0.6rem; font-size:0.78rem;"
+            onclick="giftShelf('${jsq(name)}')">Gift</button>
         </div>` : "";
       return `
         <div class="inv-item" style="flex-wrap:wrap; gap:0.4rem 0.75rem;">
@@ -926,6 +929,32 @@
     } catch (e) {
       alert("Error updating inventory: " + e.message);
     }
+  }
+
+  // Gifts are paid for from a different account, so they're recorded as a
+  // paid sale at retail (payment method "gift"), not as a loss.
+  async function giftShelf(blendName) {
+    const have = Number((opsData.inventory.shelf || {})[blendName]) || 0;
+    const raw = prompt(`How many bags of ${blendName} are going out as a gift? (${have} on the shelf)`, "1");
+    if (raw === null) return;
+    const bags = Number(raw);
+    if (!Number.isInteger(bags) || bags <= 0) { alert("Enter a whole number of bags."); return; }
+    if (bags > have) { alert(`Only ${have} bags of ${blendName} on the shelf.`); return; }
+    const recipient = prompt("Who is the gift for? (optional)", "") || "";
+    const value = (bags * RoastPlan.RETAIL_BAG_CENTS / 100).toFixed(2);
+    if (!confirm(`Record ${bags} bag${bags === 1 ? "" : "s"} of ${blendName} as a gift?\n\nThey come off shelf stock and count as a $${value} sale (paid as a gift).`)) return;
+    try {
+      const res = await fetch("/.netlify/functions/log-gift", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ blend: blendName, bags, recipient, date: todayLocal() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      opsData.inventory = data.inventory;
+      renderInventory();
+      await loadOrders();
+    } catch (e) { alert("Error recording gift: " + e.message); }
   }
 
   function renderInvAlerts() {
@@ -1101,8 +1130,24 @@
 
   function blendsObjToArrays(blends) {
     const result = {};
+    const levels = opsData.roastLevels || {};
     for (const [name, formula] of Object.entries(blends)) {
-      result[name] = Object.entries(formula).map(([origin, pct]) => ({ origin, pct: Number(pct) }));
+      result[name] = Object.entries(formula).map(([origin, pct]) => ({
+        origin, pct: Number(pct), level: (levels[name] && levels[name][origin]) || ""
+      }));
+    }
+    return result;
+  }
+
+  function blendLevelsFromState(state) {
+    const result = {};
+    for (const [name, rows] of Object.entries(state)) {
+      for (const { origin, level } of rows) {
+        const lv = String(level || "").trim();
+        if (!lv) continue;
+        if (!result[name]) result[name] = {};
+        result[name][origin] = lv;
+      }
     }
     return result;
   }
@@ -1132,13 +1177,17 @@
         <div class="blend-formula-row">
           <select data-blend="${idx}" data-row="${ri}" data-field="origin"
             onchange="updateBlendRow(${idx}, ${ri}, 'origin', this.value)">
-            ${ORIGINS.map(o => `<option${o === row.origin ? " selected" : ""}>${esc(o)}</option>`).join("")}
+            ${(ORIGINS.includes(row.origin) ? ORIGINS : [row.origin, ...ORIGINS]).map(o => `<option${o === row.origin ? " selected" : ""}>${esc(o)}${ORIGINS.includes(o) ? "" : " (not in origins list)"}</option>`).join("")}
           </select>
           <input type="number" min="0" max="100" step="0.1" value="${row.pct}"
             data-blend="${idx}" data-row="${ri}" data-field="pct"
             oninput="updateBlendRow(${idx}, ${ri}, 'pct', this.value)"
             style="padding:0.55rem 0.7rem; border-radius:10px; border:1px solid rgba(0,0,0,0.14); font:inherit; width:80px;" />
           <span style="font-size:0.85rem;">%</span>
+          <input list="roast-level-options" value="${esc(row.level || "")}" placeholder="Roast level"
+            title="Optional. Origins with different roast levels are never roasted in the same batch."
+            oninput="updateBlendRow(${idx}, ${ri}, 'level', this.value)"
+            style="padding:0.55rem 0.7rem; border-radius:10px; border:1px solid rgba(0,0,0,0.14); font:inherit; width:110px;" />
           <button class="btn btn-sm btn-gray" onclick="removeBlendRow(${idx}, ${ri})">✕</button>
         </div>`).join("");
 
@@ -1175,7 +1224,7 @@
   function addBlendRow(blendIdx) {
     const blendName = Object.keys(blendEditorState)[blendIdx];
     if (!blendName) return;
-    blendEditorState[blendName].push({ origin: ORIGINS[0], pct: 0 });
+    blendEditorState[blendName].push({ origin: ORIGINS[0], pct: 0, level: "" });
     renderBlendEditor();
   }
 
@@ -1203,21 +1252,23 @@
   }
 
   function addBlend() {
-    blendEditorState["New Blend"] = [{ origin: "Brazil", pct: 100 }];
+    blendEditorState["New Blend"] = [{ origin: ORIGINS[0] || "Brazil", pct: 100, level: "" }];
     renderBlendEditor();
   }
 
   async function saveAllBlends() {
     try {
       const blendsObj = blendsArraysToObj(blendEditorState);
+      const roastLevels = blendLevelsFromState(blendEditorState);
       const res = await fetch("/.netlify/functions/save-blends", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
-        body: JSON.stringify({ blends: blendsObj })
+        body: JSON.stringify({ blends: blendsObj, roastLevels })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       opsData.blends = blendsObj;
+      opsData.roastLevels = roastLevels;
       populateRoastBlendSelect();
       const saved = document.getElementById("blends-saved");
       saved.style.display = "inline";
@@ -1228,87 +1279,279 @@
   // ═══════════════════════════════════════════════════════════
   //  ROAST LOG
   // ═══════════════════════════════════════════════════════════
-  function populateRoastBlendSelect() {
-    const sel = document.getElementById("roast-blend");
-    const blends = Object.keys(opsData.blends);
-    sel.innerHTML = blends.map(b => `<option>${esc(b)}</option>`).join("");
-    updateRoastPreview();
+  // A roast session: Dad lists each coffee with the FINISHED pounds he wants
+  // and where it goes. roast-plan.js turns that into green pounds per origin
+  // (loss built in) and batches of 8 lbs or less. The session is kept in this
+  // browser until he logs it, so a reload mid-roast doesn't lose the plan.
+  const SESSION_KEY = "ph_roast_session";
+  let roastSession = null;
+  try { roastSession = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { roastSession = null; }
+
+  function saveSessionLocal() {
+    if (roastSession) localStorage.setItem(SESSION_KEY, JSON.stringify(roastSession));
+    else localStorage.removeItem(SESSION_KEY);
   }
 
-  function updateRoastPreview() {
-    const blend = document.getElementById("roast-blend")?.value;
-    const lbs = Number(document.getElementById("roast-lbs")?.value) || 0;
-    const preview = document.getElementById("roast-green-preview");
-    if (!blend || !lbs || !opsData.blends[blend]) {
-      if (preview) preview.textContent = "";
-      return;
-    }
-    const formula = opsData.blends[blend];
-    const lines = Object.entries(formula)
-      .map(([origin, pct]) => `${origin}: ${((pct / 100) * lbs).toFixed(2)} lbs`)
-      .join(" · ");
-    if (preview) preview.textContent = `Green bean usage: ${lines}`;
+  function todayLocal() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  document.getElementById("roast-blend").addEventListener("change", updateRoastPreview);
-  document.getElementById("roast-lbs").addEventListener("input", updateRoastPreview);
-  document.getElementById("roast-type").addEventListener("change", () => {
-    const isOrder = document.getElementById("roast-type").value === "order";
-    document.getElementById("order-id-field").style.display = isOrder ? "block" : "none";
-    document.getElementById("bags-filled-label").textContent = isOrder
-      ? "Units Produced (for this order)"
-      : "Bags Filled (shelf stock out)";
-  });
+  function blankLine() {
+    return { blend: Object.keys(opsData.blends)[0] || "", finishedLbs: "", destination: "shelf", orderId: "" };
+  }
 
-  // Set today's date
-  document.getElementById("roast-date").value = new Date().toISOString().split("T")[0];
+  // Kept so older code paths (blend save) still refresh the roast UI.
+  function populateRoastBlendSelect() { renderRoastSession(); }
 
-  async function submitRoast() {
-    const blend = document.getElementById("roast-blend").value;
-    const lbs = Number(document.getElementById("roast-lbs").value);
-    const date = document.getElementById("roast-date").value;
-    const roastType = document.getElementById("roast-type").value;
-    const orderId = document.getElementById("roast-order-id").value.trim();
-    const notes = document.getElementById("roast-notes").value.trim();
+  function startRoastSession() {
+    roastSession = { date: todayLocal(), notes: "", lines: [blankLine()], done: {} };
+    saveSessionLocal();
+    renderRoastSession();
+  }
 
-    const bags = Number(document.getElementById("roast-bags").value);
-    if (!blend || !lbs || lbs <= 0) { alert("Please enter a blend and amount."); return; }
-    if (!bags || bags <= 0) {
-      alert(roastType === "shelf" ? "Enter how many bags were filled." : "Enter how many units this roast produced for the order.");
+  function cancelRoastSession() {
+    if (!confirm("Cancel this roast session? Nothing has been logged yet, so inventory won't change.")) return;
+    roastSession = null;
+    saveSessionLocal();
+    renderRoastSession();
+  }
+
+  function addSessionLine() {
+    roastSession.lines.push(blankLine());
+    saveSessionLocal();
+    renderRoastSession();
+  }
+
+  function removeSessionLine(i) {
+    roastSession.lines.splice(i, 1);
+    if (!roastSession.lines.length) roastSession.lines.push(blankLine());
+    saveSessionLocal();
+    renderRoastSession();
+  }
+
+  // Typing updates only the plan, so the number box keeps focus.
+  function setSessionField(i, field, value) {
+    roastSession.lines[i][field] = value;
+    saveSessionLocal();
+    renderSessionPlan();
+  }
+
+  // Changing the coffee, destination or order changes which order list shows.
+  function changeSessionLine(i, field, value) {
+    const line = roastSession.lines[i];
+    line[field] = value;
+    if (field === "blend" || field === "destination") line.orderId = "";
+    if (field === "orderId" && value) {
+      const o = ordersNeedingBlend(line.blend).find(x => x.orderId === value);
+      if (o && !Number(line.finishedLbs)) line.finishedLbs = String(RoastPlan.r2(o.remaining * RoastPlan.BAG_LBS));
+    }
+    saveSessionLocal();
+    renderRoastSession();
+  }
+
+  function setSessionMeta(field, value) {
+    roastSession[field] = value;
+    saveSessionLocal();
+  }
+
+  function toggleBatch(key, checked) {
+    roastSession.done = roastSession.done || {};
+    if (checked) roastSession.done[key] = true; else delete roastSession.done[key];
+    saveSessionLocal();
+    renderSessionPlan();
+  }
+
+  function ordersNeedingBlend(blend) {
+    return computeRoastQueue().lines.filter(l => l.blend === blend);
+  }
+
+  function renderRoastSession() {
+    const root = document.getElementById("roast-session-root");
+    if (!root) return;
+    if (!roastSession) {
+      root.innerHTML = `
+        <p style="margin:0 0 0.9rem; font-size:0.9rem; opacity:0.7;">List each coffee and how many finished pounds you want. The dashboard works out the green weight to pour for every batch, with roast loss built in, and keeps each batch at ${RoastPlan.ROASTER_MAX_GREEN_LBS} lbs green or less.</p>
+        <button class="btn btn-gold" onclick="startRoastSession()">Start a Roast Session</button>`;
       return;
     }
-    if (roastType === "order" && !orderId) { alert("Enter the Order ID this roast is for."); return; }
 
+    const blendNames = Object.keys(opsData.blends);
+    const linesHtml = roastSession.lines.map((line, i) => {
+      const orderOpts = line.destination === "order" ? ordersNeedingBlend(line.blend) : [];
+      const orderPick = line.destination === "order" ? `
+        <div class="field-group order-pick">
+          <label>Which order?</label>
+          ${orderOpts.length ? `
+            <select onchange="changeSessionLine(${i}, 'orderId', this.value)">
+              <option value="">Pick an order…</option>
+              ${orderOpts.map(o => `<option value="${esc(o.orderId)}"${o.orderId === line.orderId ? " selected" : ""}>${esc(o.customerName)}: ${esc(o.remaining)} bag${o.remaining === 1 ? "" : "s"} still to roast</option>`).join("")}
+            </select>` : `<div style="font-size:0.85rem; color:#b91c1c; font-weight:700;">No active order is waiting on ${esc(line.blend)}.</div>`}
+        </div>` : "";
+      return `
+        <div class="session-line">
+          <div class="field-group">
+            <label>Coffee</label>
+            <select onchange="changeSessionLine(${i}, 'blend', this.value)">
+              ${blendNames.map(b => `<option${b === line.blend ? " selected" : ""}>${esc(b)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Finished lbs</label>
+            <input type="number" inputmode="decimal" min="0.25" step="0.25" value="${esc(line.finishedLbs)}" placeholder="e.g. 10"
+              oninput="setSessionField(${i}, 'finishedLbs', this.value)" />
+          </div>
+          <div class="field-group">
+            <label>Where it goes</label>
+            <select onchange="changeSessionLine(${i}, 'destination', this.value)">
+              ${Object.entries(RoastPlan.DESTINATIONS).map(([v, label]) => `<option value="${v}"${v === line.destination ? " selected" : ""}>${label}</option>`).join("")}
+            </select>
+          </div>
+          <button class="btn btn-sm btn-gray line-remove" title="Remove this coffee" onclick="removeSessionLine(${i})">✕</button>
+          ${orderPick}
+        </div>`;
+    }).join("");
+
+    root.innerHTML = `
+      ${linesHtml}
+      <button class="btn btn-sm btn-gray" style="margin-top:0.75rem;" onclick="addSessionLine()">+ Add Another Coffee</button>
+      <div id="roast-plan-root"></div>
+      <div class="two-col" style="margin-top:1rem;">
+        <div class="field-group">
+          <label>Date</label>
+          <input type="date" value="${esc(roastSession.date || todayLocal())}" onchange="setSessionMeta('date', this.value)" />
+        </div>
+        <div class="field-group">
+          <label>Notes</label>
+          <input value="${esc(roastSession.notes || "")}" placeholder="Optional notes" oninput="setSessionMeta('notes', this.value)" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-gold" id="finish-session-btn" onclick="submitRoastSession()">Finish &amp; Log Session</button>
+        <button class="btn btn-gray" onclick="cancelRoastSession()">Cancel Session</button>
+      </div>
+      <div id="finish-session-hint" style="font-size:0.82rem; margin-top:0.4rem; opacity:0.7;"></div>`;
+    renderSessionPlan();
+  }
+
+  function currentPlan() {
+    return RoastPlan.planSession({
+      lines: roastSession.lines.filter(l => Number(l.finishedLbs) > 0),
+      blends: opsData.blends,
+      roastLoss,
+      roastLevels: opsData.roastLevels || {},
+      inventory: opsData.inventory
+    });
+  }
+
+  function renderSessionPlan() {
+    const root = document.getElementById("roast-plan-root");
+    if (!root || !roastSession) return;
+    const plan = currentPlan();
+    const btn = document.getElementById("finish-session-btn");
+    const hint = document.getElementById("finish-session-hint");
+
+    if (!plan.lines.length) {
+      root.innerHTML = `<div class="empty-state" style="margin-top:1rem;">Enter finished pounds to see the green weights and batches.</div>`;
+      if (btn) btn.disabled = true;
+      if (hint) hint.textContent = "";
+      return;
+    }
+
+    const coffees = plan.lines.map(l => {
+      const dest = RoastPlan.DESTINATIONS[l.destination] || "";
+      const out = l.destination === "house"
+        ? `${l.finishedLbs} lbs`
+        : `${l.bags} bag${l.bags === 1 ? "" : "s"}${l.extraOz ? ` + ${l.extraOz} oz extra` : ""}`;
+      const origins = Object.entries(l.greenByOrigin).map(([o, g]) => `${o} ${g.toFixed(2)}`).join(" · ");
+      return `
+        <div class="inv-item" style="flex-wrap:wrap;">
+          <div class="inv-label"><strong>${esc(l.blend)}</strong> <span class="roast-type-chip chip-${l.destination === "shelf" ? "shelf" : l.destination === "house" ? "house" : "order"}" style="display:inline-block; padding:0.15rem 0.5rem; border-radius:999px; font-size:0.7rem; font-weight:800;">${esc(dest)}</span></div>
+          <div style="font-size:0.85rem; opacity:0.75;">${esc(l.finishedLbs)} lbs finished = ${esc(out)} · ${l.greenTotal.toFixed(2)} lbs green (${esc(origins)})</div>
+        </div>`;
+    }).join("");
+
+    const done = roastSession.done || {};
+    const batches = plan.batches.map(b => {
+      const key = `${b.origin}|${b.level}|${b.batchNumber}|${b.greenLbs}`;
+      const isDone = !!done[key];
+      return `
+        <label class="batch-row${isDone ? " done" : ""}">
+          <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleBatch('${jsq(key)}', this.checked)" />
+          <span><strong>${esc(b.origin)}</strong>${b.level ? ` · ${esc(b.level)}` : ""}<br>
+            <small style="opacity:0.6;">Batch ${b.batchNumber} of ${b.batchCount} · for ${esc(b.forBlends.join(", "))}</small></span>
+          <span class="batch-lbs">${b.greenLbs.toFixed(2)} lbs</span>
+        </label>`;
+    }).join("");
+
+    const shortMap = Object.fromEntries(plan.shortages.map(x => [x.origin, x]));
+    const totals = Object.entries(plan.greenByOrigin).map(([origin, need]) => {
+      const have = Number((opsData.inventory.green || {})[origin]) || 0;
+      const sh = shortMap[origin];
+      return `
+        <div class="inv-item">
+          <div class="inv-label">${esc(origin)}</div>
+          <div class="inv-val" style="width:auto; font-size:0.92rem; ${sh ? "color:#b91c1c;" : ""}">
+            ${need.toFixed(2)} lbs of ${RoastPlan.r2(have)}${sh ? ` <span class="low-stock-badge">SHORT ${sh.short.toFixed(2)} lbs</span>` : " ✓"}
+          </div>
+        </div>`;
+    }).join("");
+
+    root.innerHTML = `
+      <div class="plan-sub">Coffees</div>${coffees}
+      <div class="plan-sub">Batches to roast · ${plan.totalGreen.toFixed(2)} lbs green total</div>${batches}
+      <div class="plan-sub">Green beans from inventory</div>${totals}`;
+
+    const blocked = plan.errors.length || plan.shortages.length;
+    if (btn) btn.disabled = !!blocked;
+    if (hint) {
+      hint.style.color = blocked ? "#b91c1c" : "";
+      hint.textContent = plan.shortages.length
+        ? "Not enough green beans for this session. Lower the pounds or update green inventory first."
+        : plan.errors.length ? plan.errors.join(" · ") : "";
+    }
+  }
+
+  async function submitRoastSession() {
+    if (!roastSession) return;
+    const plan = currentPlan();
+    if (!plan.lines.length) { alert("Enter finished pounds for at least one coffee."); return; }
+    const skipped = roastSession.lines.length - plan.lines.length;
+    if (plan.errors.length) { alert(plan.errors.join("\n")); return; }
+    if (plan.shortages.length) { alert("Not enough green beans for this session."); return; }
+    const confirmMsg = `Log this session?\n\n${plan.lines.map(l => `${l.blend}: ${l.finishedLbs} lbs → ${RoastPlan.DESTINATIONS[l.destination]}`).join("\n")}\n\n${plan.totalGreen.toFixed(2)} lbs of green beans come out of inventory.${skipped ? `\n\n${skipped} coffee line(s) with no pounds will be left out.` : ""}`;
+    if (!confirm(confirmMsg)) return;
+
+    const btn = document.getElementById("finish-session-btn");
+    if (btn) btn.disabled = true;
     try {
-      const res = await fetch("/.netlify/functions/log-roast", {
+      const res = await fetch("/.netlify/functions/log-roast-session", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
-        body: JSON.stringify({ blend, lbsRoasted: lbs, bagsFilled: bags || null, date, roastType, orderId, notes })
+        body: JSON.stringify({
+          date: roastSession.date,
+          notes: roastSession.notes,
+          lines: plan.lines.map(l => ({ blend: l.blend, finishedLbs: l.finishedLbs, destination: l.destination, orderId: l.orderId }))
+        })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
       opsData.inventory = data.inventory;
-      opsData.roastLog = [data.session, ...opsData.roastLog];
-
+      opsData.roastLog = [data.session, ...(opsData.roastLog || [])];
+      roastSession = null;
+      saveSessionLocal();
       renderInventory();
       renderRoastLog();
+      renderRoastSession();
+      if (data.session.lines.some(l => l.destination === "order")) await loadOrders();
 
-      document.getElementById("roast-lbs").value = "";
-      document.getElementById("roast-bags").value = "";
-      document.getElementById("roast-order-id").value = "";
-      document.getElementById("roast-notes").value = "";
-      document.getElementById("roast-green-preview").textContent = "";
-
-      let msg = `Roast logged. ${roastType === "shelf" ? `${bags} bags added to shelf stock.` : "Green beans deducted."}`;
-      if (data.orderWarning) msg += `\n\n${data.orderWarning}`;
-
-      if (roastType === "order") {
-        await loadOrders(); // refreshes orders + re-renders the To Roast queue
-      }
-
-      alert(msg);
-    } catch (e) { alert("Error logging roast: " + e.message); }
+      const shelfBags = data.session.lines.filter(l => l.destination === "shelf").reduce((s, l) => s + l.bags, 0);
+      alert(`Session logged. ${data.session.totalGreen.toFixed(2)} lbs of green beans deducted.${shelfBags ? ` ${shelfBags} bags added to shelf stock.` : ""}`);
+    } catch (e) {
+      alert("Error logging session: " + e.message);
+      renderSessionPlan();
+    }
   }
 
   function renderRoastLog() {
@@ -1318,24 +1561,39 @@
       container.innerHTML = `<div class="empty-state">No roast sessions logged yet.</div>`;
       return;
     }
-    container.innerHTML = `
-      <div class="log-row" style="font-weight:800; opacity:0.6; font-size:0.78rem; text-transform:uppercase;">
-        <span>Date</span><span>Blend</span><span>Lbs</span><span>Type</span><span>Notes</span>
-      </div>` +
-      log.map(s => {
-        const greenLines = Object.entries(s.greenUsed || {}).map(([k, v]) => `${k}: ${v} lbs`).join(", ");
-        const output = s.roastType === "shelf"
-          ? `${s.bagsFilled != null ? s.bagsFilled + " bags" : "—"}`
-          : "order roast";
+    container.innerHTML = log.map(s => {
+      if (s.type === "session") {
+        const rows = (s.lines || []).map(l => {
+          const dest = RoastPlan.DESTINATIONS[l.destination] || l.destination;
+          const out = l.destination === "house" ? `${l.finishedLbs} lbs` : `${l.bags} bags`;
+          return `<div style="display:flex; justify-content:space-between; gap:0.75rem; font-size:0.86rem; padding:0.2rem 0;">
+              <span><strong>${esc(l.blend)}</strong> · ${esc(l.finishedLbs)} lbs finished</span>
+              <span>${esc(out)} · <span class="roast-type-chip chip-${l.destination === "shelf" ? "shelf" : l.destination === "house" ? "house" : "order"}">${esc(dest)}</span></span>
+            </div>`;
+        }).join("");
+        const green = Object.entries(s.greenUsed || {}).map(([k, v]) => `${k}: ${v} lbs`).join(", ");
         return `
-          <div class="log-row">
-            <span>${esc(s.date || "—")}</span>
-            <span><strong>${esc(s.blend)}</strong><br><small style="opacity:0.6">${esc(greenLines)}</small></span>
-            <span>${esc(s.lbsRoasted)} lbs in<br><strong>${output}</strong></span>
-            <span><span class="roast-type-chip ${s.roastType === 'shelf' ? 'chip-shelf' : 'chip-order'}">${s.roastType}</span></span>
-            <span style="font-size:0.8rem; opacity:0.65;">${esc(s.notes || "—")}</span>
+          <div class="log-row" style="display:block;">
+            <div style="display:flex; justify-content:space-between; gap:0.75rem; margin-bottom:0.3rem;">
+              <strong>${esc(s.date || "—")}</strong>
+              <span style="opacity:0.7; font-size:0.82rem;">${esc(s.totalGreen)} lbs green in · ${esc((s.batches || []).length)} batches</span>
+            </div>
+            ${rows}
+            <small style="opacity:0.6;">Green used: ${esc(green)}${s.notes ? ` · ${esc(s.notes)}` : ""}</small>
           </div>`;
-      }).join("");
+      }
+      // Single roasts logged before sessions existed
+      const greenLines = Object.entries(s.greenUsed || {}).map(([k, v]) => `${k}: ${v} lbs`).join(", ");
+      const output = s.roastType === "shelf" ? `${s.bagsFilled != null ? s.bagsFilled + " bags" : "—"}` : "order roast";
+      return `
+        <div class="log-row">
+          <span>${esc(s.date || "—")}</span>
+          <span><strong>${esc(s.blend)}</strong><br><small style="opacity:0.6">${esc(greenLines)}</small></span>
+          <span>${esc(s.lbsRoasted)} lbs in<br><strong>${output}</strong></span>
+          <span><span class="roast-type-chip ${s.roastType === 'shelf' ? 'chip-shelf' : 'chip-order'}">${esc(s.roastType)}</span></span>
+          <span style="font-size:0.8rem; opacity:0.65;">${esc(s.notes || "—")}</span>
+        </div>`;
+    }).join("");
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1439,6 +1697,7 @@
     const root = document.getElementById("roast-queue-root");
     if (!root) return;
 
+    if (roastSession) renderRoastSession();
     const { totals, lines } = computeRoastQueue();
     const totalEntries = Object.entries(totals).sort(([, a], [, b]) => b - a);
 
@@ -1471,15 +1730,16 @@
 
   function startOrderRoast(orderId, blend, remaining) {
     showSection("roast");
-    const typeSel = document.getElementById("roast-type");
-    typeSel.value = "order";
-    typeSel.dispatchEvent(new Event("change"));
-    document.getElementById("roast-blend").value = blend;
-    document.getElementById("roast-order-id").value = orderId;
-    document.getElementById("roast-bags").value = remaining;
-    updateRoastPreview();
-    document.getElementById("roast-lbs").focus();
+    if (!roastSession) roastSession = { date: todayLocal(), notes: "", lines: [], done: {} };
+    // Reuse an empty first line if the session was just started
+    const empty = roastSession.lines.findIndex(l => !Number(l.finishedLbs));
+    const line = { blend, finishedLbs: String(RoastPlan.r2(remaining * RoastPlan.BAG_LBS)), destination: "order", orderId };
+    if (empty >= 0) roastSession.lines[empty] = line; else roastSession.lines.push(line);
+    saveSessionLocal();
+    renderRoastSession();
+    document.getElementById("roast-session-root")?.scrollIntoView({ behavior: "smooth" });
   }
+
 
   function normalizeDashboardStatus(order) {
     if (!order.dashboardStatus) {
@@ -1799,7 +2059,23 @@
 
     document.getElementById("mkt-revenue").textContent = "$" + (revenue / 100).toFixed(2);
     document.getElementById("mkt-orders").textContent = monthOrders.length;
-    document.getElementById("mkt-commission").textContent = "$" + ((revenue * COMMISSION_RATE) / 100).toFixed(2);
+    // Gifts count as revenue (paid from another account) but earn no commission.
+    const giftRevenue = monthOrders.filter(o => o.paymentMethod === "gift").reduce((s, o) => s + (o.amountTotal || 0), 0);
+    document.getElementById("mkt-commission").textContent = "$" + (((revenue - giftRevenue) * COMMISSION_RATE) / 100).toFixed(2);
+    document.getElementById("mkt-gifts").textContent = "$" + (giftRevenue / 100).toFixed(2);
+    // House use is the only real loss: coffee we drink instead of sell, valued at retail.
+    let houseLbs = 0, houseCents = 0;
+    (opsData.roastLog || []).forEach(sess => {
+      if (sess.type !== "session" || !sess.date) return;
+      const [y, m] = sess.date.split("-").map(Number);
+      if (y * 100 + m !== thisMonth) return;
+      (sess.lines || []).filter(l => l.destination === "house").forEach(l => {
+        houseLbs += Number(l.finishedLbs) || 0;
+        houseCents += Number(l.retailValueCents) || 0;
+      });
+    });
+    document.getElementById("mkt-house").textContent = "$" + (houseCents / 100).toFixed(2);
+    document.getElementById("mkt-house-lbs").textContent = `House Use Loss (${RoastPlan.r2(houseLbs)} lbs, This Month)`;
     document.getElementById("mkt-customers").textContent = uniqueEmails.size;
 
     renderUnpaidOrders();
@@ -1822,7 +2098,7 @@
 
     // Customer list
     const customerMap = {};
-    paidOrders.forEach(o => {
+    paidOrders.filter(o => o.paymentMethod !== "gift").forEach(o => {
       const email = o.customer?.email || "unknown";
       if (!customerMap[email]) {
         customerMap[email] = { name: o.customer?.name || "—", email, orders: 0, total: 0 };

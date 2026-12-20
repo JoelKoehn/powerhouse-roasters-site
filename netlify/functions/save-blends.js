@@ -9,7 +9,7 @@ exports.handler = async (event) => {
 
   try {
     connectLambda(event);
-    const { blends } = JSON.parse(event.body || "{}");
+    const { blends, roastLevels } = JSON.parse(event.body || "{}");
 
     if (!blends || typeof blends !== "object") {
       return { statusCode: 400, body: JSON.stringify({ error: "Invalid blends data" }) };
@@ -26,8 +26,30 @@ exports.handler = async (event) => {
       }
     }
 
+    // Optional roast level per origin inside each blend, e.g.
+    // { "Full Power Dark": { "Brazil": "Dark" } }. Saved beside the blends so
+    // the blend formulas themselves keep their { origin: percent } shape.
+    let cleanLevels = null;
+    if (roastLevels !== undefined) {
+      if (!roastLevels || typeof roastLevels !== "object" || Array.isArray(roastLevels)) {
+        return { statusCode: 400, body: JSON.stringify({ error: "Invalid roast levels" }) };
+      }
+      cleanLevels = {};
+      for (const [blend, map] of Object.entries(roastLevels)) {
+        if (!blends[blend] || !map || typeof map !== "object") continue;
+        for (const [origin, level] of Object.entries(map)) {
+          const lv = String(level || "").trim().slice(0, 30);
+          if (lv && blends[blend][origin] !== undefined) {
+            if (!cleanLevels[blend]) cleanLevels[blend] = {};
+            cleanLevels[blend][origin] = lv;
+          }
+        }
+      }
+    }
+
     const store = getStore("ops");
     await store.set("blends", JSON.stringify(blends, null, 2));
+    if (cleanLevels) await store.set("roast-levels", JSON.stringify(cleanLevels, null, 2));
 
     return {
       statusCode: 200,
