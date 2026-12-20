@@ -610,8 +610,8 @@
         <form id="team-add-form" onsubmit="addTeamMember(event)" autocomplete="off" style="margin-top:1rem;">
           <div class="two-col">
             <div class="field-group"><label>Name</label><input id="team-add-name" placeholder="e.g. Mom" /></div>
-            <div class="field-group"><label>Username (for signing in)</label><input id="team-add-username" autocapitalize="none" placeholder="e.g. mom" /></div>
-            <div class="field-group"><label>Starting password (8+ characters)</label><input id="team-add-password" type="password" autocomplete="new-password" /></div>
+            <div class="field-group"><label>Email or username (for signing in)</label><input id="team-add-username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. mom or name@email.com" /></div>
+            <div class="field-group"><label>Starting password (8+ characters)</label><input id="team-add-password" name="password" type="password" autocomplete="new-password" /></div>
             <div class="field-group"><label>Role</label>
               <select id="team-add-role"><option value="member">Member</option><option value="admin">Admin (can manage accounts)</option></select>
             </div>
@@ -792,9 +792,9 @@
       <div style="font-size:1.15rem; font-weight:900; margin-bottom:0.25rem;">POWERHOUSE ROASTERS</div>
       <div style="font-size:0.85rem; opacity:0.55; margin-bottom:1.5rem;">Operations Dashboard</div>
       <form id="login-form" method="post" action="#" autocomplete="on" onsubmit="submitLogin(event)" style="text-align:left;">
-        <label for="login-username" style="font-size:0.8rem; font-weight:700;">Name</label>
+        <label for="login-username" style="font-size:0.8rem; font-weight:700;">Email or username</label>
         <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
-          placeholder="e.g. joel"
+          placeholder="e.g. mom or name@email.com"
           style="width:100%; box-sizing:border-box; padding:0.8rem 1rem; border-radius:12px; border:1.5px solid rgba(0,0,0,0.15); font:inherit; font-size:1rem; margin:0.25rem 0 0.75rem;" />
         <label for="login-key-input" style="font-size:0.8rem; font-weight:700;">Password</label>
         <input id="login-key-input" name="password" type="password" autocomplete="current-password"
@@ -806,7 +806,7 @@
           style="width:100%; padding:0.85rem; background:var(--gold,#c8a951); color:#1c1406; font-weight:900; font-size:1rem; border:none; border-radius:12px; cursor:pointer;">
           Sign In
         </button>
-        <div style="font-size:0.75rem; opacity:0.55; margin-top:0.6rem; text-align:center;">No account yet? Leave Name blank and use the shared dashboard key.</div>
+        <div style="font-size:0.75rem; opacity:0.55; margin-top:0.6rem; text-align:center;">No account yet? Leave the first box blank and use the shared dashboard key.</div>
       </form>
       <div id="login-error" style="color:#b91c1c; font-size:0.85rem; margin-top:0.75rem; display:none;">Incorrect key. Try again.</div>
     </div>

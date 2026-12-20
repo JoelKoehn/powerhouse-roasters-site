@@ -52,7 +52,8 @@ exports.handler = async (event) => {
     if (!isAdmin) return json(403, { error: "Only an admin can manage accounts." });
 
     const uname = String(body.username || "").trim().toLowerCase();
-    if (!/^[a-z0-9._-]{2,30}$/.test(uname)) return json(400, { error: "Usernames are 2 to 30 letters, numbers, dots or dashes." });
+    // A username can be a short name ("mom") or an email address.
+    if (!/^[a-z0-9._+@-]{2,80}$/.test(uname)) return json(400, { error: "Use a short name or an email address, with no spaces." });
     const adminCount = Object.values(users).filter(u => u.role === "admin").length;
 
     if (action === "create") {
