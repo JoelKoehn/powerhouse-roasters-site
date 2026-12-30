@@ -1,5 +1,10 @@
 const CART_KEY = "powerhouse_cart";
 
+// Some in-app and private browsers block or limit localStorage and throw on
+// write. Keep the cart in memory for this page view too, so an add-to-cart
+// click still works there instead of stopping with an error.
+let memoryCart = null;
+
 const PRODUCTS = {
   "Brazil": {
     name: "Brazil",
@@ -46,6 +51,7 @@ const PRODUCTS = {
 };
 
 function getCart() {
+  if (memoryCart) return memoryCart;
   try {
     return JSON.parse(localStorage.getItem(CART_KEY)) || [];
   } catch {
@@ -54,7 +60,10 @@ function getCart() {
 }
 
 function saveCart(cart) {
-  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  memoryCart = cart;
+  try {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  } catch {}
   updateCartCount();
 }
 

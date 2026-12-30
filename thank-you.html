@@ -85,7 +85,7 @@ Continue Shopping
 </footer>
 
 <script>
-localStorage.removeItem("powerhouse_cart");
+try { localStorage.removeItem("powerhouse_cart"); } catch (e) {}
 document.getElementById("year").textContent = new Date().getFullYear();
 
 (function () {
