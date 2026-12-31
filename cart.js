@@ -374,6 +374,33 @@ function bindAddToCartButtons() {
   });
 }
 
+// "Add both" buttons for the starter pair: data-products="Range Line Roast|Full Power Dark".
+function bindAddPairButtons() {
+  document.querySelectorAll(".add-pair").forEach(button => {
+    button.addEventListener("click", function (e) {
+      e.preventDefault();
+      (this.dataset.products || "").split("|").map(s => s.trim()).filter(Boolean)
+        .forEach(name => addToCart(name, "whole-bean", 1));
+    });
+  });
+}
+
+// Fills every [data-ship-template] with the real standard shipping cost from
+// Stripe, e.g. template "a flat {cost}" -> "a flat $7.95". Leaves the page's own
+// wording in place if the cost can't be read.
+function fillShippingCost() {
+  const els = document.querySelectorAll("[data-ship-template]");
+  if (!els.length) return;
+  fetch("/.netlify/functions/shipping-info")
+    .then(r => (r.ok ? r.json() : null))
+    .then(info => {
+      if (!info || typeof info.standardCents !== "number") return;
+      const cost = formatMoney(info.standardCents);
+      els.forEach(el => { el.textContent = el.dataset.shipTemplate.replace("{cost}", cost); });
+    })
+    .catch(() => {});
+}
+
 function bindMobileNavToggle() {
   const toggle = document.getElementById("nav-toggle");
   const nav = document.getElementById("site-nav");
@@ -409,6 +436,8 @@ document.addEventListener("DOMContentLoaded", function () {
   injectCartDrawer();
   updateCartCount();
   bindAddToCartButtons();
+  bindAddPairButtons();
+  fillShippingCost();
   renderCartPage();
   bindMobileNavToggle();
 });

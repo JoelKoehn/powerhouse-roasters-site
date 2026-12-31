@@ -328,6 +328,14 @@
   </div>
 </section>
 
+  <!-- CUSTOMER REVIEWS (stays hidden until there are approved reviews) -->
+  <section class="section reviews-strip" id="reviews-strip" hidden>
+    <div class="container">
+      <h2 class="section-title">What Customers Say</h2>
+      <div class="reviews-strip-list" id="reviews-strip-list"></div>
+    </div>
+  </section>
+
   <!-- CONTACT -->
 <section class="section section-alt" id="contact">
   <div class="container">
@@ -387,7 +395,6 @@
         <a href="privacy.html">Privacy</a>
         <a href="wholesale.html">Wholesale</a>
         <a href="#contact">Contact</a>
-        <a href="/dashboard" rel="nofollow">Team Login</a>
       </div>
       <p>&copy; <span id="year"></span> Powerhouse Roasters. All rights reserved.</p>
     </div>
@@ -397,6 +404,7 @@
     document.getElementById("year").textContent = new Date().getFullYear();
   </script>
  <script src="cart.js"></script>
+ <script src="reviews-strip.js"></script>
  <script src="popup.js"></script>
 
   <!-- Registers the email-signup form with Netlify Forms (popup.js posts to it). -->
