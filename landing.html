@@ -162,6 +162,7 @@
             Your dependable everyday coffee — smooth, steady, and easy to come back to. Named after the fence lines that cross Wyoming: steady, dependable, always where it's supposed to be.
           </p>
           <p class="spotlight-price">$19.00</p>
+          <p class="spotlight-ship">Shipping is <span data-ship-template="{cost}">shown at checkout</span>, or free when you get 4 bags.</p>
           <div class="hero-actions" style="justify-content:flex-start;">
             <button class="btn btn-primary add-to-cart" data-product="Range Line Roast">Add to Cart</button>
             <a href="rangeline.html" class="btn btn-outline" style="color:var(--text); border-color:rgba(0,0,0,0.18); background:transparent;">Full Details</a>
@@ -183,6 +184,24 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- STARTER PAIR -->
+  <section class="section section-alt" id="starter-pair">
+    <div class="container" style="text-align:center;max-width:640px;">
+      <h2 class="section-title">New Here? Start With Two</h2>
+      <p class="section-lead">Not sure which roast you'll like? Most people start with Range Line, our smooth everyday medium, and Full Power Dark, our bolder medium-dark. Two bags for $38.</p>
+      <button class="btn btn-primary add-pair" data-products="Range Line Roast|Full Power Dark">Add Both to Cart</button>
+      <p style="margin-top:0.75rem;font-size:0.9rem;"><a href="#coffees">Rather pick your own? See all six coffees.</a></p>
+    </div>
+  </section>
+
+  <!-- CUSTOMER REVIEWS (stays hidden until there are approved reviews) -->
+  <section class="section reviews-strip" id="reviews-strip" hidden>
+    <div class="container">
+      <h2 class="section-title">What Customers Say</h2>
+      <div class="reviews-strip-list" id="reviews-strip-list"></div>
     </div>
   </section>
 
@@ -330,7 +349,6 @@
         <a href="shipping.html">Shipping &amp; Returns</a>
         <a href="faq.html">FAQ</a>
         <a href="index.html#contact">Contact</a>
-        <a href="/dashboard" rel="nofollow">Team Login</a>
       </div>
       <p>&copy; <span id="year"></span> Powerhouse Roasters. All rights reserved.</p>
     </div>
@@ -340,6 +358,7 @@
     document.getElementById("year").textContent = new Date().getFullYear();
   </script>
   <script src="cart.js"></script>
+  <script src="reviews-strip.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
